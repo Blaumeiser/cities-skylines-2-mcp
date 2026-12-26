@@ -182,6 +182,8 @@ namespace CS2MCP
             return path.StartsWith("/build/", StringComparison.Ordinal)
                 || path.StartsWith("/sim/", StringComparison.Ordinal)
                 || path.EndsWith("/set", StringComparison.Ordinal)
+                || path == "/building/upgrades/install"
+                || path == "/building/move"
                 || path == "/game/save"
                 || path == "/ui/popups/dismiss"
                 || path == "/game/new"

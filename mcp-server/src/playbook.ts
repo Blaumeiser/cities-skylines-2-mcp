@@ -19,6 +19,7 @@ export const SERVER_INSTRUCTIONS = [
 
 export const PLAYBOOK: Record<string, string> = {
   workflow: `WORKFLOW
+- Diagnose with the game's own signals: cs2_happiness (worst happiness factors), cs2_chirper (what residents complain about, by topic), cs2_milestones (XP to the next milestone), cs2_disasters (tornados, shelters).
 - Loop: inspect (cs2_city_overview, cs2_demand, cs2_notifications, cs2_city_services, cs2_budget) -> act -> run time (cs2_run_simulation hours=24 speed=8, then cs2_wait_simulation repeatedly, max 55 s each) -> inspect again.
 - One in-game day at speed 8 takes ~20-25 real minutes; effective speed is ~2-2.5x. Do read-only checks while waiting.
 - A user interrupt can drop the game to speed 1; restart the run. If the user picked a speed themselves, keep it.
@@ -40,6 +41,7 @@ export const PLAYBOOK: Record<string, string> = {
 - One-way side streets leading away from an arterial (Medium Road Oneway, drawn start->end away from it) turn a blocked crossing into an exit.
 - cs2_build_road and cs2_connect_road cross highways and RAILWAYS at grade, creating junctions/level crossings; a level-crossing stub then cannot be demolished through the mod. Check cs2_road_graph allNets=true (query=Track / Highway) along the path first, and dry-run connect_road to see where it splits.
 - cs2_build_grid: dry-run first; it skips water crossings (water=bridge to bridge them), skipExisting avoids duplicates. Include the coordinate of the road you want to join in xs/zs, otherwise the new grid is not connected. SteepSlope/InvalidShape failures of single pieces are harmless.
+- SteepSlope failures: flatten the spot first with cs2_terraform mode=level (save before; it cannot be undone through the mod).
 - Bridges by hand: chain cs2_connect_road pieces with free-end elevation (ramp e2=8-10, span e2=8, ramp down e2=0).
 - cs2_replace_road fails at the city edge (ExceedsCityLimits / OverlapExisting).
 - Large Road unlocks through the development tree (Roads), not by population.`,
@@ -54,13 +56,18 @@ export const PLAYBOOK: Record<string, string> = {
 - Sewage outlets dump into rivers; plan a wastewater treatment plant (development tree) before sewage use nears capacity.`,
 
   pollution: `POLLUTION AND PLACEMENT
+- Check cs2_climate for the wind direction before zoning industry: air pollution drifts the way the wind blows.
 - Wind carries air pollution far: a manufacturing zone 300 m from homes cut happiness from ~60% to ~35% and population from ~10k to ~8.7k. Keep industry, coal plants and landfills >=800 m from homes and never upwind; check cs2_gridmap airPollution to learn the wind direction (homes complain above ~10k).
 - Fixing it means rezoning industry (e.g. to offices); factories take several in-game days to close and the air to clear.
 - Offices do not pollute: good buffer between industry and homes.`,
 
   services: `SERVICES AND GARBAGE
 - Garbage: Landfill01 (~70k, 136x120 m lot) has no capacity upgrade and a ~9k city fills one in about 2 in-game days. Build several early; the incineration plant (~1M) and recycling come from the development tree.
-- Building upgrades (garage, clinic wing, settling tank, hazardous waste point...) have no mod tool: list them with cs2_find_prefabs (names like "<Building> <Upgrade>") and ask the user to add them in the building panel.
+- Building upgrades (garage, clinic wing, settling tank, hazardous waste point...): cs2_building_upgrades lists them with cost, cs2_install_upgrade installs one.
+- A full landfill can be emptied (cs2_building_action action=empty) once an incinerator or recycling center can take the garbage; that beats building more landfills.
+- Spare service buildings (e.g. an extra coal plant while power is in surplus) can be switched off with cs2_building_action action=disable to save upkeep; switch them back on before demand rises.
+- cs2_building_detail shows why a service underperforms: storage fill, efficiency factors (budget, staff, power, water), patients/students vs capacity.
+- cs2_service_districts limits a police station, clinic or school to its districts, so each part of town gets its own.
 - Expensive services: TelecomTower01 ~125k, Hospital01 ~1.88M, IncinerationPlant01 ~1M, PostOffice02 ~75k (small, fits between houses), FireHouse01 ~120k.
 - Disasters (tornado/storm) leave "Abandoned Collapsed" and "Weather Destroyed" buildings; demolish them (cs2_notifications gives the targets) so the lots regrow.
 - Parks short on maintenance stay that way until a park maintenance depot exists (development tree), not by raising the budget.`,
@@ -74,7 +81,8 @@ export const PLAYBOOK: Record<string, string> = {
   devtree: `DEVELOPMENT TREE
 - Milestones give development points; nodes in cs2_devtree unlock key buildings (incinerator, hospital, telecom, large roads, trains, gas/solar power, water treatment, roundabouts, park maintenance).
 - cs2_devtree shows cost, purchasable state, blockedBecause and what each node unlocks; cs2_devtree_purchase buys one (irreversible). Ask the user before spending points unless they delegated it.
-- If find_prefabs says a building is locked long after the milestone it needs, check the development tree.`,
+- If find_prefabs says a building is locked long after the milestone it needs, check the development tree.
+- Good early nodes: roundabouts (1), park maintenance (1), water treatment (2), trains (1), gas power (2).`,
 
   tools: `TOOL QUIRKS
 - cs2_place_roadside: side right = right of the segment's start->end direction. Failures are usually overlap with buildings, slopes, water or the city limit.

@@ -75,6 +75,38 @@ namespace CS2MCP
                     return GetPolicies();
                 case "/city/policies/set":
                     return HandleSetPolicy(request);
+                case "/building/detail":
+                    return GetBuildingDetail(request);
+                case "/building/action/set":
+                    return HandleBuildingAction(request);
+                case "/building/upgrades":
+                    return GetBuildingUpgrades(request);
+                case "/building/upgrades/install":
+                    return HandleInstallUpgrade(request);
+                case "/building/move":
+                    return HandleMoveBuilding(request);
+                case "/building/service-districts/set":
+                case "/building/service-districts":
+                    return HandleServiceDistricts(request);
+                case "/city/milestones":
+                    return GetMilestones(request);
+                case "/city/climate":
+                    return GetClimate(request);
+                case "/city/chirps":
+                    return GetChirps(request);
+                case "/city/tourism":
+                    return GetTourism(request);
+                case "/city/happiness":
+                    return GetHappinessFactors(request);
+                case "/city/achievements":
+                    return GetAchievements(request);
+                case "/city/lifepath/set":
+                case "/city/lifepath":
+                    return HandleLifePath(request);
+                case "/city/disasters":
+                    return GetDisasters(request);
+                case "/build/terraform":
+                    return HandleTerraform(request);
                 case "/city/devtree":
                     return GetDevTree(request);
                 case "/city/devtree/purchase":

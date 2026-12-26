@@ -55,6 +55,12 @@ namespace CS2MCP
         public ControlPoint m_ControlPoint;
         [ReadOnly]
         public NativeReference<AttachmentData> m_AttachmentPrefab;
+
+        /// <summary>Owner building when placing a service upgrade (game: ObjectToolSystem m_UpgradingObject).</summary>
+        public Entity m_Owner;
+
+        /// <summary>Existing object being moved (game: ObjectToolSystem m_MovingObject); placement relocates it.</summary>
+        public Entity m_Original;
         [ReadOnly]
         public ComponentLookup<Owner> m_OwnerData;
         [ReadOnly]
@@ -160,8 +166,8 @@ namespace CS2MCP
         public void Execute()
         {
             ControlPoint startPoint = m_ControlPoint;
-            Entity entity = Entity.Null;
-            Entity entity2 = Entity.Null;
+            Entity entity = m_Owner;
+            Entity entity2 = m_Original;
             Entity updatedTopLevel = Entity.Null;
             Entity lotEntity = Entity.Null;
             OwnerDefinition ownerDefinition = default(OwnerDefinition);

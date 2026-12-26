@@ -12,6 +12,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { waitForSimulation } from "./simulation-wait.js";
 import { PLAYBOOK, PLAYBOOK_TOPICS, SERVER_INSTRUCTIONS } from "./playbook.js";
+import { registerFeatureTools } from "./features.js";
 
 const BRIDGE_URL = (process.env.CS2_BRIDGE_URL ?? "http://127.0.0.1:8642").replace(/\/+$/, "");
 const BRIDGE_TOKEN = process.env.CS2MCP_TOKEN?.trim() ?? "";
@@ -25,7 +26,7 @@ function isMutatingPath(path: string): boolean {
     path.startsWith("/build/") ||
     path.startsWith("/sim/") ||
     path.endsWith("/set") ||
-    ["/game/save", "/game/new", "/game/load", "/ui/popups/dismiss", "/city/tiles/buy", "/city/taxes/resource", "/transit/routes/create", "/transit/stops/place", "/transit/lines/create", "/transit/lines/delete"].includes(path)
+    ["/game/save", "/game/new", "/game/load", "/building/upgrades/install", "/building/move", "/ui/popups/dismiss", "/city/tiles/buy", "/city/taxes/resource", "/transit/routes/create", "/transit/stops/place", "/transit/lines/create", "/transit/lines/delete"].includes(path)
   );
 }
 
@@ -445,6 +446,8 @@ server.registerTool(
     }
   },
 );
+
+registerFeatureTools(server, bridgeJson, bridgeQueryString, jsonResult, errorResult);
 
 registerJsonTool(
   "cs2_service_budgets",

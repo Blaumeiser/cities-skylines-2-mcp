@@ -51,6 +51,8 @@ namespace CS2MCP
         private OperationKind m_PendingKind;
         private Entity m_PendingPrefabEntity;
         private Entity m_PendingTarget;
+        private Entity m_PendingOwner;
+        private Entity m_PendingOriginal;
         private PrefabBase m_PendingPrefab;
         private string m_PendingLabel;
         private float3 m_PendingPosition;
@@ -105,12 +107,43 @@ namespace CS2MCP
                 return false;
             }
             m_PendingKind = OperationKind.Object;
+            m_PendingOwner = Entity.Null;
+            m_PendingOriginal = Entity.Null;
             m_PendingPrefabEntity = prefabEntity;
             m_PendingPrefab = prefab;
             m_PendingPosition = position;
             m_PendingRotation = rotation;
             m_PendingRequest = request;
             Activate();
+            return true;
+        }
+
+        /// <summary>
+        /// Places a service upgrade (extension wing, garage, hazardous waste point...) owned by
+        /// <paramref name="owner"/>, like the game's ObjectToolSystem in upgrade mode
+        /// (CreateDefinitions gets the owner as m_UpgradingObject). Must be called on the simulation thread.
+        /// </summary>
+        public bool TryQueueServiceUpgrade(Entity prefabEntity, PrefabBase prefab, Entity owner, float3 position, quaternion rotation, BridgeRequest request)
+        {
+            if (!TryQueuePlacement(prefabEntity, prefab, position, rotation, request))
+            {
+                return false;
+            }
+            m_PendingOwner = owner;
+            return true;
+        }
+
+        /// <summary>
+        /// Moves an existing building or object to a new position, like the game's Move button
+        /// (ObjectToolSystem move mode: the original is relocated, not demolished). Simulation thread only.
+        /// </summary>
+        public bool TryQueueMove(Entity original, Entity prefabEntity, PrefabBase prefab, float3 position, quaternion rotation, BridgeRequest request)
+        {
+            if (!TryQueuePlacement(prefabEntity, prefab, position, rotation, request))
+            {
+                return false;
+            }
+            m_PendingOriginal = original;
             return true;
         }
 
@@ -397,6 +430,28 @@ namespace CS2MCP
                         note = "area committed this frame; list districts via /districts",
                     });
                 default:
+                    if (m_PendingOriginal != Entity.Null)
+                    {
+                        return BridgeResponse.Json(new
+                        {
+                            moved = true,
+                            prefab = m_PendingPrefab != null ? m_PendingPrefab.name : null,
+                            entity = new { index = m_PendingOriginal.Index, version = m_PendingOriginal.Version },
+                            position = new { x = m_PendingPosition.x, z = m_PendingPosition.z },
+                            note = "relocated via the game's move pipeline; the entity keeps its id, citizens and upgrades",
+                        });
+                    }
+                    if (m_PendingOwner != Entity.Null)
+                    {
+                        return BridgeResponse.Json(new
+                        {
+                            upgradeInstalled = true,
+                            upgrade = m_PendingPrefab != null ? m_PendingPrefab.name : null,
+                            building = new { index = m_PendingOwner.Index, version = m_PendingOwner.Version },
+                            position = new { x = m_PendingPosition.x, z = m_PendingPosition.z },
+                            note = "installed via the game's object tool pipeline (upgrade mode); check /building/upgrades",
+                        });
+                    }
                     return BridgeResponse.Json(new
                     {
                         placed = true,
@@ -744,6 +799,8 @@ namespace CS2MCP
                 m_Rotation = m_PendingRotation,
             };
             definitions.m_AttachmentPrefab = default;
+            definitions.m_Owner = m_PendingOwner;
+            definitions.m_Original = m_PendingOriginal;
             definitions.m_OwnerData = GetComponentLookup<Owner>(true);
             definitions.m_TransformData = GetComponentLookup<Transform>(true);
             definitions.m_AttachedData = GetComponentLookup<Game.Objects.Attached>(true);

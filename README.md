@@ -2,7 +2,18 @@
 
 **English** | [简体中文](README.CHS.md)
 
-Give Claude (or any MCP client) **full control** over a running Cities: Skylines II game: read city data, drive the camera and take screenshots, build roads and buildings, paint zones, manage finances and policies, and control simulation time.
+**Let an AI play Cities: Skylines II like a real mayor.** CS2MCP connects Claude (or any MCP client) to a running game with **101 tools** covering almost everything the game's own panels and tools can do, and everything goes through the game's native pipelines, so the game validates and charges for every action exactly as it does for a player.
+
+**What it can do**
+
+- **Build anything**: roads, bridges and ramps, whole street grids in one call, buildings, transit stops and lines, cargo routes, districts and specialized industry areas, all validated by the game.
+- **Manage every service building**: read the full info panel (landfill contents, efficiency factors, patients, students, shelter occupancy), switch buildings off and on, empty landfills, **install building upgrades**, **move buildings**, and limit them to **service districts**.
+- **Shape the land**: level, raise, lower and smooth terrain with the game's own terrain brush.
+- **Progress**: read milestones and XP, and spend development points in the **development tree**.
+- **Understand the city**: demand factors, budget, traffic flow and gridlocks, pollution and land-value maps, the **city-wide happiness breakdown**, **Chirper posts** grouped by topic, **weather, season and wind direction**, tourism, disasters and shelters, followed citizens' life paths, achievements.
+- **Run the city**: taxes, per-resource taxes, fees, loans, service budgets, city, district and line policies, map tiles, simulation speed and timed runs.
+- **See the city**: camera control and screenshots, so the AI can check its own work.
+- **Play well from the start**: the server sends a built-in **playbook** of lessons learned from real play sessions to every client, and `cs2_playbook` returns the full guide.
 
 ## Architecture
 
@@ -25,7 +36,7 @@ Cities: Skylines II
 ## Requirements
 
 - Windows + Cities: Skylines II (Steam)
-- .NET SDK 8.0+ (to build the mod)
+- .NET SDK 8.0+ (to build the mod; tested with .NET SDK 11)
 - Node.js 18+ (to run the MCP server)
 
 ## Build & Install
@@ -95,7 +106,7 @@ Start the game, load a save, then ask Claude: "How are my city's finances?", "Zo
 
 The server sends short instructions to every client at connect time, and the `cs2_playbook` tool returns the full guide by topic (workflow, demand, roads, utilities, pollution, services, money, devtree, tools). It collects what went wrong in real play sessions: industry placed upwind of homes, a single highway entrance jamming at ~10k residents, roads crossing railways at grade, traffic lights coming back after widening a road, and more. Edit [mcp-server/src/playbook.ts](mcp-server/src/playbook.ts) to add your own.
 
-## Tool Reference (62 tools)
+## Tool Reference (101 tools)
 
 **State & view**
 
@@ -194,12 +205,44 @@ Regression checks: `cd mcp-server && npm test`; from the repository root,
 | `cs2_line_policies` / `cs2_set_line_policy` | A line's policies (ticket price, vehicle count...) and setting them like the line panel does |
 | `cs2_line_vehicles` / `cs2_set_line_vehicles` | Vehicle models a line can use, with capacity, and choosing the model new vehicles use, like the line panel's vehicle selection |
 
+**Buildings & services**
+
+| Tool | Description |
+|---|---|
+| `cs2_building_detail` | Everything the building info panel shows: every live component and buffer (storage, efficiency factors, patients, students, sheltered people, park maintenance, upkeep, workers), capacities and pollution of the building type, installed upgrades, service districts and available actions |
+| `cs2_building_action` | Put a service building out of service and back (saves upkeep), or empty a landfill so its garbage goes to other facilities, like the panel's buttons |
+| `cs2_building_upgrades` / `cs2_install_upgrade` | List a building's upgrades (cost, locked, installed) / install one through the game's upgrade placement; side-placed upgrades try every side of the lot until one fits |
+| `cs2_move_building` | Relocate a service building with its upgrades and staff, like the Move button |
+| `cs2_service_districts` | Restrict a police station, clinic, school or depot to chosen districts |
+
+**Progression & insight**
+
+| Tool | Description |
+|---|---|
+| `cs2_milestones` | XP, XP to the next milestone, every milestone's rewards (money, development points, map tiles, loan limit) and unlocks |
+| `cs2_devtree` / `cs2_devtree_purchase` | Development tree with points, costs, requirements and what each node unlocks / buy a node through the game's purchase logic |
+| `cs2_happiness` | City-wide happiness factors from the game's happiness panel, worst first |
+| `cs2_chirper` | Recent Chirper posts with text, and all posts counted by topic: what residents complain about |
+| `cs2_climate` | Season, temperature, rain and snow, and the wind direction that carries air pollution |
+| `cs2_tourism` | Attractiveness, tourists, hotels and free rooms |
+| `cs2_disasters` | Active events (tornados with position and radius, fires...), buildings in danger, shelters with occupancy |
+| `cs2_life_path` | Followed citizens with their latest life events; follow and unfollow citizens |
+| `cs2_achievements` | Achievement progress (the game does not unlock achievements while mods are active) |
+| `cs2_playbook` | Lessons learned for playing well through these tools, by topic |
+
+**Terrain**
+
+| Tool | Description |
+|---|---|
+| `cs2_terraform` | Level, raise, lower or soften terrain along a stroke with the game's terrain brush (size, strength, target height, duration) |
+
 **Time & meta**
 
 | Tool | Description |
 |---|---|
 | `cs2_set_simulation` | Pause / set speed (0-8) |
 | `cs2_run_simulation` | Timed run: simulate N in-game hours, then auto-pause (closes blocking milestone popups by default) |
+| `cs2_wait_simulation` | Wait for a running timed run to finish, reporting progress |
 | `cs2_popups` | Blocking popup status: pending milestone/signature dialogs, forced-pause reason |
 | `cs2_dismiss_popups` | Close open milestone/signature popups (releases the forced pause) |
 | `cs2_set_popups` | Turn the game's blocking popups off, or let the mod auto-close them |
@@ -215,7 +258,9 @@ Regression checks: `cd mcp-server && npm test`; from the repository root,
 
 ## Known Limitations / Roadmap
 
-- Terraforming is not implemented yet
+- Terraforming uses the height brushes (level, raise, lower, soften); the slope and resource brushes are not exposed
+- Depot vehicle counts are not a game setting; per-line vehicle counts are (`cs2_set_line_policy`)
+- Achievements do not unlock while mods are active (game rule)
 - Transit: stops can be placed for bus/tram (roadside); train/metro stops are station buildings (place with `cs2_place_building`) that must be connected by tracks. Lines only get vehicles when a depot of the same type exists and the simulation runs
 - Ramps can only connect at segment endpoints (nodes); mid-segment smooth merges are not supported yet
 - Screenshots capture the game's current rendering: with a road-tool panel open the game renders roads in white outline mode
