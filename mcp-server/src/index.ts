@@ -371,6 +371,53 @@ server.registerTool(
   },
 );
 
+server.registerTool(
+  "cs2_devtree",
+  {
+    title: "Development tree",
+    description:
+      "The development tree (progression skill tree bought with development points from milestones): " +
+      "available points, every node with its service, cost, unlocked/purchasable state, why it cannot be " +
+      "bought yet, which nodes it requires (any one of them) and which prefabs (buildings, roads, policies) " +
+      "it unlocks. Many service buildings stay locked until their node is bought here.",
+    inputSchema: {
+      service: z.string().optional().describe("Only nodes whose service name contains this, e.g. Garbage"),
+      lockedOnly: z.boolean().optional().describe("Only nodes not unlocked yet"),
+    },
+  },
+  async ({ service, lockedOnly }) => {
+    const q = new URLSearchParams();
+    if (service) q.set("service", service);
+    if (lockedOnly !== undefined) q.set("lockedOnly", String(lockedOnly));
+    try {
+      return jsonResult(await bridgeJson(`/city/devtree?${bridgeQueryString(q)}`));
+    } catch (err) {
+      return errorResult(err);
+    }
+  },
+);
+
+server.registerTool(
+  "cs2_devtree_purchase",
+  {
+    title: "Buy a development tree node",
+    description:
+      "Spend development points on one node of the development tree (name from cs2_devtree), through the " +
+      "game's own purchase logic: the node's service must be unlocked, one of its required nodes bought and " +
+      "its cost covered. Irreversible: points are not refunded. Its buildings unlock at the end of the frame.",
+    inputSchema: {
+      name: z.string().describe("Node name from cs2_devtree"),
+    },
+  },
+  async ({ name }) => {
+    try {
+      return jsonResult(await bridgeJson(`/city/devtree/purchase?${bridgeQueryString(new URLSearchParams({ name }))}`));
+    } catch (err) {
+      return errorResult(err);
+    }
+  },
+);
+
 registerJsonTool(
   "cs2_service_budgets",
   "Get service budgets",

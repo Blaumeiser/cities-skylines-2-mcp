@@ -75,6 +75,10 @@ namespace CS2MCP
                     return GetPolicies();
                 case "/city/policies/set":
                     return HandleSetPolicy(request);
+                case "/city/devtree":
+                    return GetDevTree(request);
+                case "/city/devtree/purchase":
+                    return HandleDevTreePurchase(request);
                 case "/city/service-budgets":
                     return GetServiceBudgets();
                 case "/city/service-budgets/set":
@@ -235,7 +239,8 @@ namespace CS2MCP
                     return BridgeResponse.Error(404,
                         $"unknown endpoint: {request.Path}; available: /ping /state /city/overview /city/demand " +
                         "/city/budget /city/services /city/labor /city/statistics /city/taxes /city/taxes/set " +
-                        "/city/policies /city/policies/set /city/service-budgets /city/service-budgets/set " +
+                        "/city/policies /city/policies/set /city/devtree /city/devtree/purchase " +
+                        "/city/service-budgets /city/service-budgets/set " +
                         "/prefabs /build/place /build/demolish /city/buildings /sim/control /screenshot");
             }
         }
