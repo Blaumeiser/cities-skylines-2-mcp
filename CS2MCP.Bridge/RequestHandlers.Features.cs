@@ -187,7 +187,28 @@ namespace CS2MCP
         /// building info panel's sections are computed from (storage, efficiency factors,
         /// occupants, pollution, upkeep, maintenance...).
         /// </summary>
-        private Dictionary<string, object> DescribeEntityComponents(Entity entity, int bufferLimit)
+        private static readonly string[] s_NoisePrefixes =
+        {
+            "Rendering.", "Effects.", "Net.SubNet", "Net.SubLane", "Objects.SubObject", "Objects.Surface", "Objects.Color",
+            "Common.PseudoRandomSeed", "Buildings.SpawnLocationElement", "Areas.SubArea", "Routes.SubRoute",
+            "Prefabs.ObjectData", "Prefabs.EventData", "Prefabs.PrefabData", "Prefabs.UIObjectData", "Prefabs.UpdateFrameData",
+            "Prefabs.BuildingTerraformData", "Prefabs.ObjectGeometryData", "Prefabs.PrefabRef", "Prefabs.SubObject", "Prefabs.SubNet",
+            "Prefabs.SubLane", "Prefabs.SubArea", "Prefabs.SubMesh", "Prefabs.MeshData",
+        };
+
+        private static bool IsNoiseComponent(string name)
+        {
+            foreach (string p in s_NoisePrefixes)
+            {
+                if (name.StartsWith(p, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private Dictionary<string, object> DescribeEntityComponents(Entity entity, int bufferLimit, bool verbose = false)
         {
             var result = new Dictionary<string, object>();
             using (NativeArray<ComponentType> types = EntityManager.GetComponentTypes(entity, Allocator.Temp))
@@ -200,6 +221,10 @@ namespace CS2MCP
                         continue;
                     }
                     string name = managed.Namespace.Replace("Game.", "") + "." + managed.Name;
+                    if (!verbose && IsNoiseComponent(name))
+                    {
+                        continue;
+                    }
                     try
                     {
                         if (ct.IsSharedComponent || ct.IsManagedComponent)
@@ -254,6 +279,7 @@ namespace CS2MCP
                 return error;
             }
             int bufferLimit = request.TryGetInt("bufferLimit", out int bl) ? math.clamp(bl, 0, 200) : 12;
+            bool verbose = request.TryGetBool("verbose", out bool vb) && vb;
             Entity prefab = EntityManager.TryGetComponent(entity, out PrefabRef pr) ? pr.m_Prefab : Entity.Null;
             var actions = BuildingActionState(entity, prefab);
             var upgrades = new List<object>();
@@ -268,7 +294,7 @@ namespace CS2MCP
             var prefabData = new Dictionary<string, object>();
             if (prefab != Entity.Null)
             {
-                foreach (var kv in DescribeEntityComponents(prefab, 6))
+                foreach (var kv in DescribeEntityComponents(prefab, 6, verbose))
                 {
                     if (kv.Key.StartsWith("Prefabs.") && (kv.Key.Contains("Data") || kv.Key.Contains("Pollution")))
                     {
@@ -284,7 +310,7 @@ namespace CS2MCP
                 actions,
                 installedUpgrades = upgrades,
                 serviceDistricts = ServiceDistrictsOf(entity),
-                components = DescribeEntityComponents(entity, bufferLimit),
+                components = DescribeEntityComponents(entity, bufferLimit, verbose),
                 prefabData,
                 note = "components = live state (e.g. Buildings.GarbageFacility, Economy.Resources storage, " +
                        "Buildings.Efficiency factors, Buildings.Patient/Student/Occupant counts, Buildings.Park maintenance); " +
@@ -1049,12 +1075,28 @@ namespace CS2MCP
             {
                 foreach (Entity e in entities)
                 {
+                    if (EntityManager.HasComponent<Game.Citizens.CoordinatedMeeting>(e))
+                    {
+                        continue; // citizens' group outings (visit attractions, travel), not incidents
+                    }
                     object position = null;
+                    int targets = 0;
+                    if (EntityManager.TryGetBuffer(e, true, out DynamicBuffer<Game.Events.TargetElement> te))
+                    {
+                        targets = te.Length;
+                        for (int i = 0; i < te.Length && position == null; i++)
+                        {
+                            if (EntityManager.TryGetComponent(te[i].m_Entity, out Game.Objects.Transform tt))
+                            {
+                                position = new { x = Math.Round(tt.m_Position.x), z = Math.Round(tt.m_Position.z) };
+                            }
+                        }
+                    }
                     if (EntityManager.TryGetComponent(e, out Game.Events.WeatherPhenomenon wp))
                     {
                         position = new { x = Math.Round(wp.m_PhenomenonPosition.x), z = Math.Round(wp.m_PhenomenonPosition.z), radius = Math.Round(wp.m_PhenomenonRadius) };
                     }
-                    events.Add(new { entity = EntityRefOf(e), type = PrefabNameOfEntity(e), position });
+                    events.Add(new { entity = EntityRefOf(e), type = PrefabNameOfEntity(e), position, targets });
                 }
             }
             int inDanger;

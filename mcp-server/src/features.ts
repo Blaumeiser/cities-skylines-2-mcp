@@ -41,9 +41,13 @@ export function registerFeatureTools(
         "(landfill/storage contents, efficiency factors, patients, students, sheltered people, park maintenance, " +
         "upkeep, workers...), the building type's capacities and pollution, installed upgrades, service " +
         "districts and which actions apply (disable, empty, move). Use it to see why a service underperforms.",
-      inputSchema: { entity: entityRef, bufferLimit: z.number().int().min(0).max(200).optional().describe("Max buffer items per buffer (default 12)") },
+      inputSchema: {
+        entity: entityRef,
+        bufferLimit: z.number().int().min(0).max(200).optional().describe("Max buffer items per buffer (default 12)"),
+        verbose: z.boolean().optional().describe("Include rendering, mesh and sub-object data (default false)"),
+      },
     },
-    async ({ entity, bufferLimit }) => call("/building/detail", { entity, bufferLimit }),
+    async ({ entity, bufferLimit, verbose }) => call("/building/detail", { entity, bufferLimit, verbose }),
   );
 
   server.registerTool(
