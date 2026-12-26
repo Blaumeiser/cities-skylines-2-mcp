@@ -7,6 +7,9 @@
  * CS2_BRIDGE_URL environment variable).
  */
 import "dotenv/config";
+
+/** Keep in step with package.json "version". */
+const SERVER_VERSION = "0.9.0";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -72,7 +75,7 @@ function errorResult(err: unknown) {
 }
 
 const server = new McpServer(
-  { name: "cs2-mcp", version: "0.8.0" },
+  { name: "cs2-mcp", version: SERVER_VERSION },
   { instructions: SERVER_INSTRUCTIONS },
 );
 
@@ -2314,4 +2317,4 @@ registerJsonTool(
 
 const transport = new StdioServerTransport();
 await server.connect(transport);
-console.error(`cs2-mcp 0.8.0 running on stdio (bridge: ${BRIDGE_URL})`);
+console.error(`cs2-mcp ${SERVER_VERSION} running on stdio (bridge: ${BRIDGE_URL})`);

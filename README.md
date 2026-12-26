@@ -33,11 +33,16 @@ Cities: Skylines II
 - **In-game mod** (C#): runs a minimal HTTP server on a `TcpListener` bound to 127.0.0.1 inside the game process. Requests are queued by listener threads and executed on the simulation main thread by an ECS system registered at `SystemUpdatePhase.UIUpdate` (works while paused). Construction goes through a custom `ToolBaseSystem` using the game's native definition/validation/apply pipeline; demolition goes through the bulldozer pipeline — no entity mutations that bypass game validation.
 - **MCP server** (TypeScript): translates MCP tool calls into HTTP requests against the bridge mod, over stdio transport.
 
+## Tech stack
+
+- **MCP server**: TypeScript 7 (native compiler), MCP TypeScript SDK 1.32 (protocol 2025-11-25), Zod 4 for tool input schemas, ES2024 target with NodeNext modules, dotenv 18 (quiet by default, so nothing leaks onto the stdio channel).
+- **Bridge mod**: C# latest language version on .NET Framework 4.7.2, the runtime the game loads mods with; built with the .NET SDK and deployed to the game's Mods folder automatically.
+
 ## Requirements
 
 - Windows + Cities: Skylines II (Steam)
 - .NET SDK 8.0+ (to build the mod; tested with .NET SDK 11)
-- Node.js 18+ (to run the MCP server)
+- Node.js 22+ (to run the MCP server; tested with Node.js 24)
 
 ## Build & Install
 
