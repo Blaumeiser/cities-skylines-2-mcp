@@ -15,6 +15,13 @@ export const SERVER_INSTRUCTIONS = [
   "- Keep industry >=800 m from homes and downwind; keep electricity and water budgets at 100% and ~20% spare capacity.",
   "- Many buildings (incinerator, hospital, telecom, large roads, trains) unlock through the development tree (cs2_devtree), not milestones alone.",
   "- Large map dumps (cs2_gridmap, cs2_terrain, cs2_list_buildings) exceed the reply size: save to a file and parse with a script.",
+  "Game mechanics (from the game's simulation code; details in cs2_playbook topic 'mechanics'):",
+  "- Every tax is measured against 10%: above it demand and happiness fall, below it they rise.",
+  "- Housing demand grows with free jobs and school places and falls with empty homes; offices need educated workers.",
+  "- Crime per building is multiplied by 5/(5+police coverage): spread small police stations over every district. Unhappy citizens commit crimes, so happiness lowers crime too.",
+  "- Service coverage spreads along roads, not in a straight line; place service buildings centrally on well-connected roads.",
+  "- When output drops, check efficiency with cs2_building_detail before building more: uncollected garbage halves a building's output (full landfills caused a city-wide blackout).",
+  "- XP comes from new population records, daily happiness and once per placed building.",
 ].join("\n");
 
 export const PLAYBOOK: Record<string, string> = {

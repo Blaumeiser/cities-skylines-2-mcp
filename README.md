@@ -13,7 +13,7 @@
 - **Understand the city**: demand factors, budget, traffic flow and gridlocks, pollution and land-value maps, the **city-wide happiness breakdown**, **Chirper posts** grouped by topic, **weather, season and wind direction**, tourism, disasters and shelters, followed citizens' life paths, achievements.
 - **Run the city**: taxes, per-resource taxes, fees, loans, service budgets, city, district and line policies, map tiles, simulation speed and timed runs.
 - **See the city**: camera control and screenshots, so the AI can check its own work.
-- **Play well from the start**: the server sends a built-in **playbook** of lessons learned from real play sessions to every client, and `cs2_playbook` returns the full guide.
+- **Play well from the start**: the server sends a built-in **playbook** of lessons learned from real play sessions and from the game's own simulation code to every client, and `cs2_playbook` returns the full guide.
 
 ## Architecture
 
@@ -104,7 +104,7 @@ Start the game, load a save, then ask Claude: "How are my city's finances?", "Zo
 
 ### Playbook (lessons learned)
 
-The server sends short instructions to every client at connect time, and the `cs2_playbook` tool returns the full guide by topic (workflow, demand, roads, utilities, pollution, services, money, devtree, tools). It collects what went wrong in real play sessions: industry placed upwind of homes, a single highway entrance jamming at ~10k residents, roads crossing railways at grade, traffic lights coming back after widening a road, and more. Edit [mcp-server/src/playbook.ts](mcp-server/src/playbook.ts) to add your own.
+The server sends short instructions to every client at connect time, and the `cs2_playbook` tool returns the full guide by topic (workflow, demand, roads, utilities, pollution, services, money, mechanics, devtree, tools). It collects what went wrong in real play sessions: industry placed upwind of homes, a single highway entrance jamming at ~10k residents, roads crossing railways at grade, traffic lights coming back after widening a road, and more. The `mechanics` topic explains how the game actually computes demand, crime, land value, rent, building leveling, service coverage, efficiency, pollution and XP, read from the decompiled simulation systems, so sessions plan with the real rules instead of guesses. Edit [mcp-server/src/playbook.ts](mcp-server/src/playbook.ts) to add your own.
 
 ## Tool Reference (101 tools)
 
