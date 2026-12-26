@@ -85,6 +85,8 @@ export const PLAYBOOK: Record<string, string> = {
 - Good early nodes: roundabouts (1), park maintenance (1), water treatment (2), trains (1), gas power (2).`,
 
   tools: `TOOL QUIRKS
+- Entity ids (index:version) change every time a save is loaded: look buildings up again with cs2_list_buildings or cs2_buildings_near after a reload.
+- cs2_building_detail works on any entity (households, citizens, events), not only buildings: follow the ids it returns.
 - cs2_place_roadside: side right = right of the segment's start->end direction. Failures are usually overlap with buildings, slopes, water or the city limit.
 - cs2_demolish refuses some road stubs (e.g. on level crossings) and returns "another build operation is in progress" if a previous call is still applying: wait a few seconds and retry once.
 - Big outputs (cs2_gridmap 256x256, cs2_terrain, cs2_list_buildings limit 500) overflow the reply: they are saved to a file; parse with a script (e.g. node) instead of reading it whole.

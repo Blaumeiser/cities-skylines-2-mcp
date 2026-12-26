@@ -992,7 +992,7 @@ namespace CS2MCP
                 bool follow = request.Query.ContainsKey("follow");
                 if (!TryParseEntityRef(followRaw, out Entity citizen) || !EntityManager.Exists(citizen) || !EntityManager.HasComponent<Citizen>(citizen))
                 {
-                    return BridgeResponse.Error(404, $"'{followRaw}' is not a citizen (citizen ids come from cs2_inspect on a home)");
+                    return BridgeResponse.Error(404, $"'{followRaw}' is not a citizen (citizen ids: /building/detail on a home, then on its household)");
                 }
                 if (follow)
                 {
@@ -1053,7 +1053,7 @@ namespace CS2MCP
             return BridgeResponse.Json(new
             {
                 followed,
-                note = "follow a citizen with ?follow=index:version (ids from cs2_inspect on a home); max followed is set by the game",
+                note = "follow a citizen with ?follow=index:version (home -> Buildings.Renter household -> Citizens.HouseholdCitizen via /building/detail); max followed is set by the game",
             });
         }
 

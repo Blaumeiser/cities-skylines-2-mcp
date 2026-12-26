@@ -216,7 +216,7 @@ export function registerFeatureTools(
       title: "Life paths (followed citizens)",
       description:
         "Citizens you follow with their happiness, health and latest life events, like the Life Path panel. " +
-        "Pass follow or unfollow with a citizen id (from cs2_inspect on a home) to change who is followed.",
+        "Pass follow or unfollow with a citizen id (cs2_building_detail on a home: Buildings.Renter gives the household; cs2_building_detail on the household: Citizens.HouseholdCitizen gives the citizens) to change who is followed.",
       inputSchema: {
         follow: z.string().regex(/^\d+:\d+$/).optional(),
         unfollow: z.string().regex(/^\d+:\d+$/).optional(),
