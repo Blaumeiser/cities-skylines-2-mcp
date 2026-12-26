@@ -95,7 +95,12 @@ export function registerFeatureTools(
       const sides = side === undefined || side === "auto" ? [0, 1, 2, 3] : [side];
       const errors: string[] = [];
       for (const s of sides) {
-        const res = await call("/building/upgrades/install", { entity, name, side: s, offset }, 20_000);
+        // The build tool needs a moment to reset after a rejected side: retry "in progress" a few times.
+        let res = await call("/building/upgrades/install", { entity, name, side: s, offset }, 20_000);
+        for (let attempt = 0; attempt < 5 && res.isError && /in progress/.test(res.content[0]?.text ?? ""); attempt++) {
+          await new Promise((r) => setTimeout(r, 1500));
+          res = await call("/building/upgrades/install", { entity, name, side: s, offset }, 20_000);
+        }
         if (!res.isError) return res;
         const text = res.content[0]?.text ?? "";
         // Fixed extensions do not take a side: a non-placement error ends the loop.

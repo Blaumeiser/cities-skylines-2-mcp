@@ -68,6 +68,8 @@ export const PLAYBOOK: Record<string, string> = {
 - Spare service buildings (e.g. an extra coal plant while power is in surplus) can be switched off with cs2_building_action action=disable to save upkeep; switch them back on before demand rises.
 - cs2_building_detail shows why a service underperforms: storage fill, efficiency factors (budget, staff, power, water), patients/students vs capacity.
 - cs2_service_districts limits a police station, clinic or school to its districts, so each part of town gets its own.
+- When landfills are nearly full, trucks stop collecting and every building's garbage piles up; that drops service buildings to 50% efficiency (a blackout with plenty of plants on paper). The incinerator fixed it in one in-game hour and adds ~80k power.
+- Police: PoliceStation02 (40x40 m, ~100k) fits between houses where PoliceStation01 (96x56 m) does not. Find free roadside lots by comparing cs2_road_graph segments with cs2_buildings_near lots in a script; the game rejects lots that overlap houses.
 - Expensive services: TelecomTower01 ~125k, Hospital01 ~1.88M, IncinerationPlant01 ~1M, PostOffice02 ~75k (small, fits between houses), FireHouse01 ~120k.
 - Disasters (tornado/storm) leave "Abandoned Collapsed" and "Weather Destroyed" buildings; demolish them (cs2_notifications gives the targets) so the lots regrow.
 - Parks short on maintenance stay that way until a park maintenance depot exists (development tree), not by raising the budget.`,
@@ -83,6 +85,27 @@ export const PLAYBOOK: Record<string, string> = {
 - cs2_devtree shows cost, purchasable state, blockedBecause and what each node unlocks; cs2_devtree_purchase buys one (irreversible). Ask the user before spending points unless they delegated it.
 - If find_prefabs says a building is locked long after the milestone it needs, check the development tree.
 - Good early nodes: roundabouts (1), park maintenance (1), water treatment (2), trains (1), gas power (2).`,
+
+  mechanics: `GAME MECHANICS (read from the decompiled simulation systems)
+Demand
+- Residential demand (ResidentialDemandSystem) rises with: residential tax below 10% (10% is neutral, each point counts), average happiness above neutral, free workplaces (uneducated jobs count up to twice as much as educated ones), students in schools (medium/high density only), unemployment below its neutral level, homeless households (high density only). It falls when many homes stand empty. So jobs and schools create housing demand, and empty homes kill it.
+- Commercial demand (CommercialDemandSystem) comes from shops running low on goods relative to what residents buy, scaled by commercial tax (neutral 10%). Lodging demand comes only from tourists lacking hotel rooms. Buildings are only demanded when there are no empty commercial lots left.
+- Industrial and office demand (IndustrialDemandSystem) come from goods that the city and its companies consume but do not produce, scaled by tax (neutral 10%) and by free workforce: offices need educated workers (education levels 2-4), industry also uneducated ones (0-1). Educate the population before zoning lots of offices.
+- Every tax effect is measured against 10%: rates above 10% cut demand and happiness, rates below raise both.
+Happiness and crime
+- Happiness factors per citizen (CitizenHappinessSystem): power and water supply and fees, water pollution, sewage, healthcare, education, entertainment, ground/air/noise pollution, uncollected garbage in the home, accumulated crime at the home, mail, telecom, unemployment, taxes, welfare, sickness, homelessness, deaths, apartment size (more space per resident and higher building level are happier), consumption and leisure.
+- Crime builds up on every building at a rate set by its zone, multiplied by 5 / (5 + police coverage) at its road: coverage cuts crime steeply at first, then with diminishing returns. Spread small police stations over all districts instead of one big one.
+- Crimes are committed by teens and adults with low wellbeing: the chance peaks around wellbeing 25 and falls away as wellbeing rises. Welfare coverage stops repeat offenders. Raising happiness lowers crime.
+Land value, rent, leveling
+- Land value per road (LandValueSystem) = health + education + police coverage + nearby shops + bus stops + tram/subway, plus terrain attractiveness and telecom; minus ground, air and noise pollution. Services and transit raise land value; pollution lowers it.
+- Rent grows with land value, building level and lot size (RentAdjustSystem). "High rent" appears when over 70% of a building's renters cannot pay; companies that cannot pay move out. Higher wages (education, jobs) and higher density (rent shared by more households) fix it.
+- Buildings level up (BuildingUpkeepSystem) only while their renters can pay the building's upkeep: condition then rises until the leveling cost is reached, and the level-up needs construction materials delivered by truck. If renters cannot pay, condition falls until the building is abandoned. Empty buildings never level up.
+Coverage, efficiency, pollution
+- Service coverage spreads along the road network, not in a straight line: coverage = (1 - travel cost squared) x magnitude, and dense areas use up a building's capacity faster. Put service buildings centrally on well-connected roads.
+- Building efficiency multiplies all output: uncollected garbage cuts a service building to 50% (seen on coal plants: half power), missing mail to 90%, missing staff, sick staff and low budget lower it too. When output drops, check efficiency factors with cs2_building_detail before building more.
+- Air pollution drifts with the wind and spreads to neighbouring cells; ground pollution does not move and fades slowly; noise stays local. Pollution of factories and plants scales with their staff and efficiency.
+XP and milestones
+- XP (XPAccumulationSystem) comes from population growth above the previous record, from average happiness every day, and once from each placed building's XP reward (service buildings ~150-300). Happiness is a steady XP source; shrinking population earns nothing until the old peak is passed.`,
 
   tools: `TOOL QUIRKS
 - Entity ids (index:version) change every time a save is loaded: look buildings up again with cs2_list_buildings or cs2_buildings_near after a reload.
