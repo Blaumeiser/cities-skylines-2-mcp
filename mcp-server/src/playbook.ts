@@ -1,0 +1,87 @@
+/**
+ * Lessons learned from playing Cities: Skylines II through this MCP server.
+ * SERVER_INSTRUCTIONS is sent to every client at connect time (short);
+ * PLAYBOOK holds the full guide, served by the cs2_playbook tool by topic.
+ */
+
+export const SERVER_INSTRUCTIONS = [
+  "Cities: Skylines II through the CS2MCP bridge mod. Before building or mayoring, call cs2_playbook (topic 'all' once per session) for the lessons learned: most mistakes are expensive or hard to undo.",
+  "Core rules:",
+  "- Save before big changes (cs2_save_game) and between in-game days.",
+  "- Send build/demolish/zone calls ONE AT A TIME: parallel calls get 'another build operation is in progress', or worse, all succeed (duplicate buildings).",
+  "- Dry-run first: cs2_build_grid dryRun, cs2_connect_road dryRun, cs2_place_roadside dryRun. Check cs2_road_graph allNets for railways, highways and power lines before drawing roads.",
+  "- cs2_build_grid's own zoning fails; always zone afterwards with cs2_zone_area (overwrite=false to keep existing zones).",
+  "- Read cs2_demand factors and cs2_zoning (empty vs occupied cells) before zoning: build what is actually short.",
+  "- Keep industry >=800 m from homes and downwind; keep electricity and water budgets at 100% and ~20% spare capacity.",
+  "- Many buildings (incinerator, hospital, telecom, large roads, trains) unlock through the development tree (cs2_devtree), not milestones alone.",
+  "- Large map dumps (cs2_gridmap, cs2_terrain, cs2_list_buildings) exceed the reply size: save to a file and parse with a script.",
+].join("\n");
+
+export const PLAYBOOK: Record<string, string> = {
+  workflow: `WORKFLOW
+- Loop: inspect (cs2_city_overview, cs2_demand, cs2_notifications, cs2_city_services, cs2_budget) -> act -> run time (cs2_run_simulation hours=24 speed=8, then cs2_wait_simulation repeatedly, max 55 s each) -> inspect again.
+- One in-game day at speed 8 takes ~20-25 real minutes; effective speed is ~2-2.5x. Do read-only checks while waiting.
+- A user interrupt can drop the game to speed 1; restart the run. If the user picked a speed themselves, keep it.
+- Save (cs2_save_game) before risky work and at the end of each day; never save while a cs2_build_grid job runs.
+- Milestone popups pause the game; cs2_run_simulation dismisses them by default. Milestones grant money, map-tile permits and development points.
+- Issue build, demolish, zone and junction calls strictly one after another.`,
+
+  demand: `DEMAND AND ZONING
+- cs2_demand: buildingDemand 0-100 per zone type; the factors say WHY. "Taxes" strongly negative (e.g. -80) => lower that tax by 1-2 points. "EmptyBuildings" positive => no vacant buildings left, zone more. "UneducatedWorkforce" negative for industry => more housing (low/medium density).
+- High office companyDemand with buildingDemand 0 means offices are limited by something else; check cs2_zoning first: often thousands of office cells sit empty already.
+- cs2_zoning (whole city or radius) shows zoned vs occupied vs empty cells per zone type, and zonableCells vs zonedCells shows unzoned roadside land you already own. Zoning is free: use cs2_zone_area overwrite=false on unzoned roadside cells before buying tiles or building roads.
+- High density fills very fast once unlocked (thousands of residents in a day) and then shows many empty flats; low density demand stays high much longer.
+- Dezone (zone='None') before placing a service building in a built-up area, otherwise houses regrow on the lot within seconds.
+- Do not zone homes next to landfills, coal plants or industry; dezone a square around them if a big zone_area rectangle covered them.`,
+
+  roads: `ROADS AND TRAFFIC
+- Plan two or more entrances from the highway early: a single entrance into a small roundabout jams at ~10k population. A Medium Road can join an existing highway node even while highway prefabs are locked.
+- Junctions on trunk roads get traffic lights that kill throughput: cs2_set_junction_control mode=nolights. cs2_replace_road (e.g. Small -> Medium) RE-ADDS lights at its junctions: remove them again afterwards.
+- One-way side streets leading away from an arterial (Medium Road Oneway, drawn start->end away from it) turn a blocked crossing into an exit.
+- cs2_build_road and cs2_connect_road cross highways and RAILWAYS at grade, creating junctions/level crossings; a level-crossing stub then cannot be demolished through the mod. Check cs2_road_graph allNets=true (query=Track / Highway) along the path first, and dry-run connect_road to see where it splits.
+- cs2_build_grid: dry-run first; it skips water crossings (water=bridge to bridge them), skipExisting avoids duplicates. Include the coordinate of the road you want to join in xs/zs, otherwise the new grid is not connected. SteepSlope/InvalidShape failures of single pieces are harmless.
+- Bridges by hand: chain cs2_connect_road pieces with free-end elevation (ramp e2=8-10, span e2=8, ramp down e2=0).
+- cs2_replace_road fails at the city edge (ExceedsCityLimits / OverlapExisting).
+- Large Road unlocks through the development tree (Roads), not by population.`,
+
+  utilities: `POWER, WATER, SEWAGE
+- Roads carry water, sewage and low-voltage power: never lay pipes along roads (dangling pipes warn "Pipeline Not Connected").
+- Keep the electricity and water service budgets at 100%: below ~90% causes blackouts and dry taps once demand grows. Keep ~20% spare capacity; winter raises power use and lowers wind and groundwater output.
+- Free-placed buildings (cs2_place_building) may NOT connect to the grid: two wind turbines placed off-road showed "Powerline Not Connected" and produced nothing. Prefer cs2_place_roadside, then confirm production rose in cs2_city_services.
+- WindTurbine01 (~25k, ~16k power) needs ~120 m spacing for the blades; slopes and water block it.
+- SmallCoalPowerPlant01 (~100k) feeds the road grid directly; its high-voltage "Powerline Not Connected" icon is harmless. HV power lines cannot be attached to building nodes through the mod (connect_road only snaps to nodes that already have edges): ask the user to draw HV lines in-game. Linking to the map's outside HV line enables electricity export.
+- River WaterPumpingStation01 sits at water level below bank roads and often gets no road access. Use GroundwaterPumpingStation01 (~40k) on a groundwater pocket: find one with cs2_gridmap layer=groundWater (save to file, look for cells near 10000).
+- Sewage outlets dump into rivers; plan a wastewater treatment plant (development tree) before sewage use nears capacity.`,
+
+  pollution: `POLLUTION AND PLACEMENT
+- Wind carries air pollution far: a manufacturing zone 300 m from homes cut happiness from ~60% to ~35% and population from ~10k to ~8.7k. Keep industry, coal plants and landfills >=800 m from homes and never upwind; check cs2_gridmap airPollution to learn the wind direction (homes complain above ~10k).
+- Fixing it means rezoning industry (e.g. to offices); factories take several in-game days to close and the air to clear.
+- Offices do not pollute: good buffer between industry and homes.`,
+
+  services: `SERVICES AND GARBAGE
+- Garbage: Landfill01 (~70k, 136x120 m lot) has no capacity upgrade and a ~9k city fills one in about 2 in-game days. Build several early; the incineration plant (~1M) and recycling come from the development tree.
+- Building upgrades (garage, clinic wing, settling tank, hazardous waste point...) have no mod tool: list them with cs2_find_prefabs (names like "<Building> <Upgrade>") and ask the user to add them in the building panel.
+- Expensive services: TelecomTower01 ~125k, Hospital01 ~1.88M, IncinerationPlant01 ~1M, PostOffice02 ~75k (small, fits between houses), FireHouse01 ~120k.
+- Disasters (tornado/storm) leave "Abandoned Collapsed" and "Weather Destroyed" buildings; demolish them (cs2_notifications gives the targets) so the lots regrow.
+- Parks short on maintenance stay that way until a park maintenance depot exists (development tree), not by raising the budget.`,
+
+  money: `MONEY, TAXES, LAND
+- cs2_budget gives monthly rates; the treasury moves by roughly the monthly balance per in-game day. A milestone can add a large lump sum.
+- Taxes 10-12% are a safe range; drop the one whose demand factor "Taxes" is strongly negative.
+- Loans (cs2_set_loan) are a fine buffer for a big purchase; interest rises with the amount. Repay with cs2_set_loan amount=0 once cash allows (applied when the simulation ticks).
+- Map tiles: cs2_list_map_tiles shows BuildableLand/Water/Forest; tiles that are mostly forest or water give little room. Price rises with tiles owned. Use land you already own first (cs2_zoning unzoned cells, gaps between grids).`,
+
+  devtree: `DEVELOPMENT TREE
+- Milestones give development points; nodes in cs2_devtree unlock key buildings (incinerator, hospital, telecom, large roads, trains, gas/solar power, water treatment, roundabouts, park maintenance).
+- cs2_devtree shows cost, purchasable state, blockedBecause and what each node unlocks; cs2_devtree_purchase buys one (irreversible). Ask the user before spending points unless they delegated it.
+- If find_prefabs says a building is locked long after the milestone it needs, check the development tree.`,
+
+  tools: `TOOL QUIRKS
+- cs2_place_roadside: side right = right of the segment's start->end direction. Failures are usually overlap with buildings, slopes, water or the city limit.
+- cs2_demolish refuses some road stubs (e.g. on level crossings) and returns "another build operation is in progress" if a previous call is still applying: wait a few seconds and retry once.
+- Big outputs (cs2_gridmap 256x256, cs2_terrain, cs2_list_buildings limit 500) overflow the reply: they are saved to a file; parse with a script (e.g. node) instead of reading it whole.
+- cs2_list_buildings caps at 500 entries; use query or cs2_buildings_near for a subset.
+- Values in cs2_demand only refresh while the simulation runs.`,
+};
+
+export const PLAYBOOK_TOPICS = Object.keys(PLAYBOOK);

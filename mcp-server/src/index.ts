@@ -11,6 +11,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { waitForSimulation } from "./simulation-wait.js";
+import { PLAYBOOK, PLAYBOOK_TOPICS, SERVER_INSTRUCTIONS } from "./playbook.js";
 
 const BRIDGE_URL = (process.env.CS2_BRIDGE_URL ?? "http://127.0.0.1:8642").replace(/\/+$/, "");
 const BRIDGE_TOKEN = process.env.CS2MCP_TOKEN?.trim() ?? "";
@@ -69,7 +70,34 @@ function errorResult(err: unknown) {
   return { content: [{ type: "text" as const, text: message }], isError: true };
 }
 
-const server = new McpServer({ name: "cs2-mcp", version: "0.8.0" });
+const server = new McpServer(
+  { name: "cs2-mcp", version: "0.8.0" },
+  { instructions: SERVER_INSTRUCTIONS },
+);
+
+server.registerTool(
+  "cs2_playbook",
+  {
+    title: "Playbook: how to play well",
+    description:
+      "Lessons learned from playing Cities: Skylines II through these tools: workflow, demand and zoning, " +
+      "roads and traffic, utilities, pollution, services, money, development tree and tool quirks. " +
+      "Read topic 'all' once at the start of a session, before building anything.",
+    inputSchema: {
+      topic: z
+        .enum(["all", ...PLAYBOOK_TOPICS] as [string, ...string[]])
+        .optional()
+        .describe("One topic, or 'all' (default)"),
+    },
+  },
+  async ({ topic }) => {
+    const text =
+      !topic || topic === "all"
+        ? PLAYBOOK_TOPICS.map((t) => PLAYBOOK[t]).join("\n\n")
+        : PLAYBOOK[topic];
+    return { content: [{ type: "text" as const, text }] };
+  },
+);
 
 server.registerTool(
   "cs2_ping",
@@ -487,7 +515,9 @@ server.registerTool(
       "-7000 to +7000 on each axis, use cs2_list_buildings to see coordinates of existing buildings for " +
       "reference). Height is sampled from the terrain automatically. The game validates the placement " +
       "(collisions, terrain, water) and the call fails with an explanation if blocked. Costs city money " +
-      "like a normal player action. Verify the result with cs2_screenshot or cs2_list_buildings.",
+      "like a normal player action. Verify the result with cs2_screenshot or cs2_list_buildings. " +
+      "Free placement away from roads may leave the building without power/water connection (e.g. wind " +
+      "turbines produce nothing): prefer cs2_place_roadside and confirm in cs2_city_services / cs2_notifications.",
     inputSchema: {
       prefab: z.string().describe("Exact prefab name from cs2_find_prefabs"),
       x: z.number().describe("World X coordinate (meters)"),
@@ -516,7 +546,9 @@ server.registerTool(
       "Build any network segment between two world coordinates (terrain-following): roads, train tracks, " +
       "pedestrian paths, power lines, pipes - any prefab from cs2_find_prefabs category 'road' or 'net'. " +
       "Straight by default; pass cx/cz for a curved segment through that control point. Length 8-1500m. " +
-      "Endpoints on existing nodes connect to them. Costs city money; fails with an explanation if blocked.",
+      "Endpoints on existing nodes connect to them. Costs city money; fails with an explanation if blocked. " +
+      "CAUTION: crosses highways and railways at grade (junctions / level crossings that the mod cannot always " +
+      "demolish): check cs2_road_graph allNets=true along the path first.",
     inputSchema: {
       prefab: z.string().describe("Exact prefab name from cs2_find_prefabs (category road or net)"),
       x1: z.number().describe("Start X (meters)"),
@@ -1622,7 +1654,9 @@ server.registerTool(
       "otherwise splits the nearest compatible segment at that point (a track never joins a road). Ends with " +
       "nothing in range start freely on the terrain. Straight, or curved through cx/cz (needed where tracks must " +
       "leave a junction smoothly). Use for new road links and ramps, and for track spurs to station tracks (find " +
-      "those with cs2_road_graph allNets). Validated by the game; costs money like a player build.",
+      "those with cs2_road_graph allNets). Validated by the game; costs money like a player build. " +
+      "CAUTION: dry-run first - it also splits highways and railways it crosses at grade. It cannot attach " +
+      "power lines or pipes to a building's own connector (only to nodes that already have segments).",
     inputSchema: {
       prefab: z.string().describe("Exact network prefab name (cs2_find_prefabs category road or net)"),
       x1: z.number().describe("Start X"),
@@ -1796,7 +1830,8 @@ server.registerTool(
       "highway (Highway Oneway - 2 lanes -> 3 lanes) or turn a street into a one-way one. The game regenerates " +
       "the segments, lanes and zone blocks and validates the result (a wider road can remove buildings it " +
       "overlaps). invert=true flips the drawing direction, which sets the direction of one-way roads. The game " +
-      "updates segments in place, so they normally keep their ids; the replaced segments are returned by position.",
+      "updates segments in place, so they normally keep their ids; the replaced segments are returned by position. " +
+      "NOTE: the regenerated junctions get traffic lights again; remove them with cs2_set_junction_control nolights.",
     inputSchema: {
       roads: z
         .array(z.object({ index: z.number().int(), version: z.number().int() }))
@@ -2089,7 +2124,9 @@ server.registerTool(
       "with a sample point inside (and their zoning). skipExisting skips edges already covered by a road within 9 m. " +
       "water=bridge turns water crossings into ramp/bridge/ramp (elevation 5), water=skip (default) leaves them out. " +
       "zone zones the roadside cells after the roads are built (never touching occupied cells). Always try dryRun " +
-      "first on a big area. Costs money like player builds; do not save the game while a job runs.",
+      "first on a big area. Costs money like player builds; do not save the game while a job runs. " +
+      "KNOWN ISSUE: the zone step currently fails (EntityCommandBuffer error) - zone afterwards with " +
+      "cs2_zone_area. Include the x/z of the road to join in xs/zs, or the new grid stays disconnected.",
     inputSchema: {
       x0: z.number().describe("West bound X"),
       z0: z.number().describe("South bound Z"),

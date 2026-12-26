@@ -91,6 +91,10 @@ claude mcp add cs2 -- node <repo-path>\mcp-server\dist\index.js
 
 Start the game, load a save, then ask Claude: "How are my city's finances?", "Zone a residential area by the river", "Build a road connecting the industrial area to the highway".
 
+### Playbook (lessons learned)
+
+The server sends short instructions to every client at connect time, and the `cs2_playbook` tool returns the full guide by topic (workflow, demand, roads, utilities, pollution, services, money, devtree, tools). It collects what went wrong in real play sessions: industry placed upwind of homes, a single highway entrance jamming at ~10k residents, roads crossing railways at grade, traffic lights coming back after widening a road, and more. Edit [mcp-server/src/playbook.ts](mcp-server/src/playbook.ts) to add your own.
+
 ## Tool Reference (62 tools)
 
 **State & view**
