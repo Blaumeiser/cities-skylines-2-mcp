@@ -680,7 +680,11 @@ server.registerTool(
       "Apply upgrades to an existing road segment (from cs2_list_roads): grass, trees, wideSidewalk, " +
       "soundBarrier, parking, lighting, medianGrass, medianTrees, tram, tramSecondary, tramStop. 'tram' puts a tram track " +
       "onto the road (verified on a Medium Road; needs the Trams development node); the game flags 'Track Not Connected' at " +
-      "open track ends until the neighbouring segments get tracks too. Combine multiple with commas. " +
+      "open track ends until the neighbouring segments get tracks too. Also accepts the name of any upgrade net prefab, " +
+      "using the flags the game's own upgrade tool sets: 'Double Public Transport Lane' / 'Oneway Public Transport Lane' " +
+      "(bus/taxi lanes; buses skip car queues), 'Bikelane' (one side, pick side) / 'Bikelane - BothSides' (needs the " +
+      "AdvancedRoadServices node). Existing upgrades on the segment (tram tracks, trees) are kept unless the new one replaces them. " +
+      "Combine multiple with commas. " +
       "The segment is recreated with the new composition via the game's tool pipeline.",
     inputSchema: {
       index: z.number().int().describe("Road segment entity index"),

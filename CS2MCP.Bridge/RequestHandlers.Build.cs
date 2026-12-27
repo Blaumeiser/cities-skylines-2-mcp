@@ -438,6 +438,43 @@ namespace CS2MCP
                 ["tramStop"] = (default, Game.Prefabs.CompositionFlags.Side.PrimaryStop),
             };
 
+        private EntityQuery m_UpgradeNetPrefabQuery;
+        private bool m_UpgradeNetPrefabQueryCreated;
+
+        /// <summary>
+        /// Upgrade net prefabs (bus lanes, bike lanes, ...) carry the composition
+        /// flags the game's upgrade tool sets in PlaceableNetData.m_SetUpgradeFlags.
+        /// Their side flags are merged into one mask so the request's side
+        /// parameter decides where they go.
+        /// </summary>
+        private bool TryGetUpgradePrefabFlags(string name,
+            out (Game.Prefabs.CompositionFlags.General general, Game.Prefabs.CompositionFlags.Side side) mapped,
+            out Game.Prefabs.CompositionFlags unset)
+        {
+            mapped = default;
+            unset = default;
+            if (!m_UpgradeNetPrefabQueryCreated)
+            {
+                m_UpgradeNetPrefabQuery = EntityManager.CreateEntityQuery(
+                    ComponentType.ReadOnly<PrefabData>(),
+                    ComponentType.ReadOnly<PlaceableNetData>());
+                m_UpgradeNetPrefabQueryCreated = true;
+            }
+            if (!TryFindPrefabByName(m_UpgradeNetPrefabQuery, name, out Entity prefabEntity, out _))
+            {
+                return false;
+            }
+            PlaceableNetData placeable = EntityManager.GetComponentData<PlaceableNetData>(prefabEntity);
+            Game.Prefabs.CompositionFlags set = placeable.m_SetUpgradeFlags;
+            unset = placeable.m_UnsetUpgradeFlags;
+            if (set == default(Game.Prefabs.CompositionFlags))
+            {
+                return false;
+            }
+            mapped = (set.m_General, set.m_Left | set.m_Right);
+            return true;
+        }
+
         private BridgeResponse HandleUpgradeRoad(BridgeRequest request)
         {
             if (!TryGetCity(out _, out BridgeResponse error))
@@ -462,12 +499,17 @@ namespace CS2MCP
 
             string side = request.Query.TryGetValue("side", out string rawSide) ? rawSide.ToLowerInvariant() : "both";
             Game.Prefabs.CompositionFlags flags = default;
+            Game.Prefabs.CompositionFlags unset = default;
             foreach (string name in upgradesRaw.Split(','))
             {
                 string trimmed = name.Trim();
-                if (!kUpgradeNames.TryGetValue(trimmed, out (Game.Prefabs.CompositionFlags.General general, Game.Prefabs.CompositionFlags.Side side) mapped))
+                Game.Prefabs.CompositionFlags prefabUnset = default;
+                if (!kUpgradeNames.TryGetValue(trimmed, out (Game.Prefabs.CompositionFlags.General general, Game.Prefabs.CompositionFlags.Side side) mapped)
+                    && !TryGetUpgradePrefabFlags(trimmed, out mapped, out prefabUnset))
                 {
-                    return BridgeResponse.Error(400, $"unknown upgrade '{trimmed}'; valid: {string.Join(", ", kUpgradeNames.Keys)}");
+                    return BridgeResponse.Error(400,
+                        $"unknown upgrade '{trimmed}'; valid: {string.Join(", ", kUpgradeNames.Keys)}, or the name of an upgrade net prefab " +
+                        "such as 'Double Public Transport Lane', 'Oneway Public Transport Lane', 'Bikelane', 'Bikelane - BothSides'");
                 }
                 flags.m_General |= mapped.general;
                 if (side == "left" || side == "both")
@@ -478,6 +520,20 @@ namespace CS2MCP
                 {
                     flags.m_Right |= mapped.side;
                 }
+                unset.m_General |= prefabUnset.m_General;
+                unset.m_Left |= prefabUnset.m_Left | prefabUnset.m_Right;
+                unset.m_Right |= prefabUnset.m_Left | prefabUnset.m_Right;
+            }
+
+            // The upgrade definition replaces the segment's upgrade flags (as the game's
+            // upgrade tool does with its final flags), so keep what is already there
+            // (tram tracks, trees, other lanes) unless the new upgrade unsets it.
+            if (EntityManager.HasComponent<Game.Net.Upgraded>(entity))
+            {
+                Game.Prefabs.CompositionFlags existing = EntityManager.GetComponentData<Game.Net.Upgraded>(entity).m_Flags;
+                flags.m_General |= existing.m_General & ~unset.m_General;
+                flags.m_Left |= existing.m_Left & ~unset.m_Left;
+                flags.m_Right |= existing.m_Right & ~unset.m_Right;
             }
 
             PrefabSystem prefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
