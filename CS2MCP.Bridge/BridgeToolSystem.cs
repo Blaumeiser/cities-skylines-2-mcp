@@ -828,6 +828,7 @@ namespace CS2MCP
             definitions.m_RandomizationEnabled = false;
             definitions.m_FixedRandomSeed = 0;
             definitions.m_EditorMode = m_ToolSystem.actionMode.IsEditor();
+            definitions.m_Stamping = !definitions.m_EditorMode && EntityManager.HasComponent<AssetStampData>(m_PendingPrefabEntity);
             definitions.m_LefthandTraffic = m_CityConfigurationSystem.leftHandTraffic;
             definitions.m_ObjectPrefab = m_PendingPrefabEntity;
             definitions.m_Theme = m_CityConfigurationSystem.defaultTheme;

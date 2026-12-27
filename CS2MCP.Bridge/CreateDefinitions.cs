@@ -41,6 +41,9 @@ namespace CS2MCP
         public int m_FixedRandomSeed;
         [ReadOnly]
         public bool m_EditorMode;
+        /// <summary>Asset stamp placement in game mode: build only the stamp's sub-nets, as independent roads (the game's ObjectToolSystem Mode.Stamp).</summary>
+        [ReadOnly]
+        public bool m_Stamping;
         [ReadOnly]
         public bool m_LefthandTraffic;
         [ReadOnly]
@@ -266,7 +269,7 @@ namespace CS2MCP
                 ownerDefinition.m_Prefab = m_PrefabRefData[entity].m_Prefab;
                 ownerDefinition.m_Position = transform.m_Position;
                 ownerDefinition.m_Rotation = transform.m_Rotation;
-                if (CheckParentPrefab(ownerDefinition.m_Prefab, m_ObjectPrefab))
+                if (m_Stamping || CheckParentPrefab(ownerDefinition.m_Prefab, m_ObjectPrefab))
                 {
                     updatedTopLevel = entity;
                     if (m_PrefabServiceUpgradeBuilding.HasBuffer(m_ObjectPrefab))
@@ -416,7 +419,7 @@ namespace CS2MCP
         {
             OwnerDefinition ownerDefinition2 = ownerDefinition;
             Unity.Mathematics.Random random = m_RandomSeed.GetRandom(randomIndex);
-            if (!m_PrefabAssetStampData.HasComponent(objectPrefab) || (ownerDefinition.m_Prefab == Entity.Null))
+            if (!m_PrefabAssetStampData.HasComponent(objectPrefab) || (!m_Stamping && ownerDefinition.m_Prefab == Entity.Null))
             {
                 Entity e = m_CommandBuffer.CreateEntity();
                 CreationDefinition component = default(CreationDefinition);
@@ -602,7 +605,7 @@ namespace CS2MCP
             }
 
             UpdateSubObjects(transform, transform, mainInverseTransform, objectPrefab, original, relocate, rebuild, topLevel, upgrade, ownerDefinition2, ref random, ref selectedSpawnables);
-            UpdateSubNets(transform, transform, mainInverseTransform, objectPrefab, original, lotEntity, relocate, topLevel, ownerDefinition2, clearAreas, ref random);
+            UpdateSubNets(transform, transform, mainInverseTransform, objectPrefab, original, lotEntity, relocate, topLevel, m_Stamping && m_PrefabAssetStampData.HasComponent(objectPrefab), ownerDefinition2, clearAreas, ref random);
             UpdateSubAreas(transform, objectPrefab, original, relocate, rebuild, topLevel, ownerDefinition2, clearAreas, ref random, ref selectedSpawnables);
             if (selectedSpawnables.IsCreated)
             {
@@ -822,12 +825,12 @@ namespace CS2MCP
                 ownerDefinition2.m_Position = transform3.m_Position;
                 ownerDefinition2.m_Rotation = transform3.m_Rotation;
                 OwnerDefinition ownerDefinition3 = ownerDefinition2;
-                UpdateSubNets(transform3, mainTransform, mainInverseTransform, ownerDefinition3.m_Prefab, upgrade, Entity.Null, relocate, topLevel: true, ownerDefinition3, default(NativeList<ClearAreaData>), ref random);
+                UpdateSubNets(transform3, mainTransform, mainInverseTransform, ownerDefinition3.m_Prefab, upgrade, Entity.Null, relocate, topLevel: true, isStamping: false, ownerDefinition3, default(NativeList<ClearAreaData>), ref random);
                 UpdateSubAreas(transform3, ownerDefinition3.m_Prefab, upgrade, relocate, rebuild, topLevel: true, ownerDefinition3, default(NativeList<ClearAreaData>), ref random, ref selectedSpawnables);
             }
         }
 
-        private void CreateSubNet(Entity netPrefab, Entity lanePrefab, Bezier4x3 curve, int2 nodeIndex, int2 parentMesh, CompositionFlags upgrades, NativeList<float4> nodePositions, Game.Objects.Transform parentTransform, OwnerDefinition ownerDefinition, NativeList<ClearAreaData> clearAreas, BuildingUtils.LotInfo lotInfo, bool hasLot, ref Unity.Mathematics.Random random)
+        private void CreateSubNet(Entity netPrefab, Entity lanePrefab, Bezier4x3 curve, int2 nodeIndex, int2 parentMesh, CompositionFlags upgrades, NativeList<float4> nodePositions, Game.Objects.Transform parentTransform, OwnerDefinition ownerDefinition, NativeList<ClearAreaData> clearAreas, BuildingUtils.LotInfo lotInfo, bool hasLot, bool isStamping, ref Unity.Mathematics.Random random)
         {
             m_PrefabNetGeometryData.TryGetComponent(netPrefab, out var componentData);
             CreationDefinition component = default(CreationDefinition);
@@ -885,6 +888,11 @@ namespace CS2MCP
             if (ClearAreaHelpers.ShouldClear(clearAreas, component2.m_Curve, onGround))
             {
                 return;
+            }
+
+            if (isStamping)
+            {
+                component.m_Flags |= CreationFlags.Stamping;
             }
 
             Entity e = m_CommandBuffer.CreateEntity();
@@ -977,7 +985,7 @@ namespace CS2MCP
             return false;
         }
 
-        private void UpdateSubNets(Game.Objects.Transform transform, Game.Objects.Transform mainTransform, Game.Objects.Transform mainInverseTransform, Entity prefab, Entity original, Entity lotEntity, bool relocate, bool topLevel, OwnerDefinition ownerDefinition, NativeList<ClearAreaData> clearAreas, ref Unity.Mathematics.Random random)
+        private void UpdateSubNets(Game.Objects.Transform transform, Game.Objects.Transform mainTransform, Game.Objects.Transform mainInverseTransform, Entity prefab, Entity original, Entity lotEntity, bool relocate, bool topLevel, bool isStamping, OwnerDefinition ownerDefinition, NativeList<ClearAreaData> clearAreas, ref Unity.Mathematics.Random random)
         {
             bool flag = original == Entity.Null || (relocate && m_EditorMode);
             if (flag && topLevel && m_PrefabSubNets.HasBuffer(prefab))
@@ -1020,7 +1028,7 @@ namespace CS2MCP
                 for (int k = 0; k < subNets.Length; k++)
                 {
                     Game.Prefabs.SubNet subNet2 = NetUtils.GetSubNet(subNets, k, m_LefthandTraffic, ref m_PrefabNetGeometryData);
-                    CreateSubNet(subNet2.m_Prefab, Entity.Null, subNet2.m_Curve, subNet2.m_NodeIndex, subNet2.m_ParentMesh, subNet2.m_Upgrades, nodePositions, transform, ownerDefinition, clearAreas, lotInfo, ownerLot, ref random);
+                    CreateSubNet(subNet2.m_Prefab, Entity.Null, subNet2.m_Curve, subNet2.m_NodeIndex, subNet2.m_ParentMesh, subNet2.m_Upgrades, nodePositions, transform, ownerDefinition, clearAreas, lotInfo, ownerLot, isStamping, ref random);
                 }
 
                 nodePositions.Dispose();
@@ -1064,7 +1072,7 @@ namespace CS2MCP
                 for (int n = 0; n < dynamicBuffer.Length; n++)
                 {
                     Game.Prefabs.SubLane subLane2 = dynamicBuffer[n];
-                    CreateSubNet(Entity.Null, subLane2.m_Prefab, subLane2.m_Curve, subLane2.m_NodeIndex, subLane2.m_ParentMesh, default(CompositionFlags), nodePositions2, transform, ownerDefinition, clearAreas, default(BuildingUtils.LotInfo), hasLot: false, ref random);
+                    CreateSubNet(Entity.Null, subLane2.m_Prefab, subLane2.m_Curve, subLane2.m_NodeIndex, subLane2.m_ParentMesh, default(CompositionFlags), nodePositions2, transform, ownerDefinition, clearAreas, default(BuildingUtils.LotInfo), hasLot: false, isStamping, ref random);
                 }
 
                 nodePositions2.Dispose();
@@ -1177,7 +1185,7 @@ namespace CS2MCP
                         int num3 = nativeHashMap[subNet4];
                         int num4 = (!flag2) ? (-1) : 0;
                         m_UpgradedData.TryGetComponent(subNet4, out var componentData5);
-                        CreateSubNet(netPrefab, component.m_SubPrefab, component2.m_Curve, num3, num4, componentData5.m_Flags, nodePositions3, mainTransform, ownerDefinition, clearAreas, lotInfo2, hasLot, ref random);
+                        CreateSubNet(netPrefab, component.m_SubPrefab, component2.m_Curve, num3, num4, componentData5.m_Flags, nodePositions3, mainTransform, ownerDefinition, clearAreas, lotInfo2, hasLot, isStamping: false, ref random);
                     }
                 }
                 else
@@ -1240,7 +1248,7 @@ namespace CS2MCP
                         int2 nodeIndex = new int2(nativeHashMap[componentData6.m_Start], nativeHashMap[componentData6.m_End]);
                         int2 parentMesh = new int2((!m_NetElevationData.HasComponent(componentData6.m_Start)) ? (-1) : 0, (!m_NetElevationData.HasComponent(componentData6.m_End)) ? (-1) : 0);
                         m_UpgradedData.TryGetComponent(subNet4, out var componentData8);
-                        CreateSubNet(netPrefab2, component3.m_SubPrefab, component4.m_Curve, nodeIndex, parentMesh, componentData8.m_Flags, nodePositions3, mainTransform, ownerDefinition, clearAreas, lotInfo2, hasLot, ref random);
+                        CreateSubNet(netPrefab2, component3.m_SubPrefab, component4.m_Curve, nodeIndex, parentMesh, componentData8.m_Flags, nodePositions3, mainTransform, ownerDefinition, clearAreas, lotInfo2, hasLot, isStamping: false, ref random);
                     }
                 }
             }
