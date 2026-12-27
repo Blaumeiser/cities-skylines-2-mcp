@@ -678,8 +678,9 @@ server.registerTool(
     title: "Upgrade a road segment",
     description:
       "Apply upgrades to an existing road segment (from cs2_list_roads): grass, trees, wideSidewalk, " +
-      "soundBarrier, parking, lighting, medianGrass, medianTrees, tram, tramSecondary, tramStop (tram track and stop " +
-      "flags; not yet verified in game). Combine multiple with commas. " +
+      "soundBarrier, parking, lighting, medianGrass, medianTrees, tram, tramSecondary, tramStop. 'tram' puts a tram track " +
+      "onto the road (verified on a Medium Road; needs the Trams development node); the game flags 'Track Not Connected' at " +
+      "open track ends until the neighbouring segments get tracks too. Combine multiple with commas. " +
       "The segment is recreated with the new composition via the game's tool pipeline.",
     inputSchema: {
       index: z.number().int().describe("Road segment entity index"),

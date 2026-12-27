@@ -8,6 +8,7 @@ export const SERVER_INSTRUCTIONS = [
   "Cities: Skylines II through the CS2MCP bridge mod. Before building or mayoring, call cs2_playbook (topic 'all' once per session) for the lessons learned: most mistakes are expensive or hard to undo.",
   "Core rules:",
   "- Traffic is king: plan the road hierarchy (highway, interchanges, arterials, local streets) and RESERVE land for it before zoning; fixing traffic later means demolishing what grew in the way. Read cs2_playbook topic 'planning' before laying out a city or a new district.",
+  "- Moving citizens is the job, not moving cars: use every transport mode the city has (bus, tram, train, metro, taxi, ferry, plane, walking and bike paths) and plan stations and track corridors together with the roads. Read cs2_playbook topic 'transport'.",
   "- Save before big changes (cs2_save_game) and between in-game days.",
   "- Send build/demolish/zone calls ONE AT A TIME: parallel calls get 'another build operation is in progress', or worse, all succeed (duplicate buildings).",
   "- Dry-run first: cs2_build_grid dryRun, cs2_connect_road dryRun, cs2_place_roadside dryRun. Check cs2_road_graph allNets for railways, highways and power lines before drawing roads.",
@@ -58,6 +59,16 @@ INTERCHANGE STAMPS
 - Test-place a stamp once on empty land to learn its layout, then plan. Trumpet ("Intersection 10 Trumpet") at rotation 90, centre C: through-highway along x with westbound lanes at z=C-12 and eastbound at z=C-36, open ends at x=C+-208; the branch leaves towards -z with its ends 244 m from the centre. Rotating by 180 puts the branch on the other side. Some rotations fail with TightCurve on the same spot: try another rotation.
 - Placing an interchange onto an existing highway means demolishing that highway section first (else OverlapExisting), then reconnecting both ends: save before.`,
 
+  transport: `PUBLIC TRANSPORT (moving citizens, not cars)
+- Every trip on a bus, tram, train or metro is a car less on the road. Plan a network of several modes from the start instead of adding bus lines once the roads jam: in Bergfelden four bus lines (usage 0.4-14%) were all the city had at 33k residents, and the motorway into town stood at 4-5% flow.
+- Modes and where they fit: bus = cheap feeder through every district; tram = high capacity along the main streets, laid onto existing Medium/Large Roads; metro = fast trunk under the dense core, no road space; train = links to the rail outside connections and between distant districts; taxi = gaps; ferry/plane = outside connections (tourists and commuters); walking and bike paths = short trips (citizens complain in Chirper when bike paths are missing).
+- Unlock order in the development tree (Transportation): Trains (1) -> Trams (2) -> Metro (4); Harbor (2) and Airport (4) separately. Buy Trains and Trams early: they are cheap and unlock the high-capacity modes.
+- Check what the map offers before planning rail: cs2_list_transit_stops type=train (or airplane) lists the outside connections. A map can have rail connections at its edges with no track at all in between (Bergfelden: north and east edge, 6-7 km from the city), so a train line means building the track and buying the land tiles along it. Reserve that corridor before the city grows into it.
+- Run lines where people actually go: from dense housing to jobs, shops and the city centre, with stops every 300-500 m and transfer points between modes. Check usage with cs2_list_transit_lines (includeStops=true shows waiting passengers); a line with a few percent usage is badly routed, not short of vehicles.
+- Each mode needs a depot of its type (bus depot, tram depot, train/metro yard) or the line gets no vehicles.
+- Trams: cs2_upgrade_road upgrades='tram' adds a track to an existing Medium Road segment ('Track Not Connected' shows at the open ends until the next segments get tracks); tram stops go on with cs2_place_transit_stop type=tram. Or draw 'Double Tram Track' with cs2_build_road for a separate track.
+- Transit stops and stations raise land value (topic 'mechanics'), so transit also pays back through higher rents and building levels.`,
+
   roads: `ROADS AND TRAFFIC
 - See topic 'planning' first. Plan two or more entrances from the highway early: a single entrance into a small roundabout jams at ~10k population. A Medium Road can join an existing highway node even while highway prefabs are locked.
 - Junctions on trunk roads get traffic lights that kill throughput: cs2_set_junction_control mode=nolights. cs2_replace_road (e.g. Small -> Medium) RE-ADDS lights at its junctions: remove them again afterwards.
@@ -107,7 +118,7 @@ INTERCHANGE STAMPS
 - Milestones give development points; nodes in cs2_devtree unlock key buildings (incinerator, hospital, telecom, large roads, trains, gas/solar power, water treatment, roundabouts, park maintenance).
 - cs2_devtree shows cost, purchasable state, blockedBecause and what each node unlocks; cs2_devtree_purchase buys one (irreversible). Ask the user before spending points unless they delegated it.
 - If find_prefabs says a building is locked long after the milestone it needs, check the development tree.
-- Good early nodes: roundabouts (1), park maintenance (1), water treatment (2), trains (1), gas power (2). As soon as a highway runs through the city: Highways (2) and Intersections (4) for real interchanges.`,
+- Good early nodes: roundabouts (1), park maintenance (1), water treatment (2), trains (1), gas power (2). As soon as a highway runs through the city: Highways (2) and Intersections (4) for real interchanges. For public transport: Trains (1) then Trams (2), later Metro (4); see topic 'transport'.`,
 
   mechanics: `GAME MECHANICS (read from the decompiled simulation systems)
 Demand
