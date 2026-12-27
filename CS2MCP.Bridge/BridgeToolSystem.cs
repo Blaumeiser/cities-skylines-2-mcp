@@ -8,6 +8,7 @@ using Game.Net;
 using Game.Prefabs;
 using Game.Simulation;
 using Game.Tools;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
 using Unity.Mathematics;
@@ -86,6 +87,43 @@ namespace CS2MCP
         {
             base.OnCreate();
             m_CityConfigurationSystem = base.World.GetOrCreateSystemManaged<CityConfigurationSystem>();
+            m_ErrorIconQuery = EntityManager.CreateEntityQuery(
+                ComponentType.ReadOnly<Game.Notifications.Icon>(),
+                ComponentType.ReadOnly<Owner>(),
+                ComponentType.ReadOnly<PrefabRef>());
+        }
+
+        private EntityQuery m_ErrorIconQuery;
+
+        /// <summary>
+        /// Names of the validation errors the game raised on this operation's temp entities
+        /// (shown in game as error icons whose prefab carries ToolErrorData).
+        /// </summary>
+        private List<string> CollectTempErrors()
+        {
+            var names = new List<string>();
+            using (NativeArray<Entity> icons = m_ErrorIconQuery.ToEntityArray(Allocator.Temp))
+            {
+                for (int i = 0; i < icons.Length; i++)
+                {
+                    Entity owner = EntityManager.GetComponentData<Owner>(icons[i]).m_Owner;
+                    if (!EntityManager.Exists(owner) || !EntityManager.HasComponent<Temp>(owner))
+                    {
+                        continue;
+                    }
+                    Entity prefab = EntityManager.GetComponentData<PrefabRef>(icons[i]).m_Prefab;
+                    if (!EntityManager.HasComponent<ToolErrorData>(prefab))
+                    {
+                        continue;
+                    }
+                    string name = EntityManager.GetComponentData<ToolErrorData>(prefab).m_Error.ToString();
+                    if (!names.Contains(name))
+                    {
+                        names.Add(name);
+                    }
+                }
+            }
+            return names;
         }
 
         public override PrefabBase GetPrefab()
@@ -336,10 +374,12 @@ namespace CS2MCP
                         }
                         else
                         {
+                            List<string> errors = CollectTempErrors();
                             applyMode = ApplyMode.Clear;
                             CompletePending(BridgeResponse.Error(409,
-                                "operation blocked by game validation (overlap, water, steep terrain, protected entity...); " +
-                                "try a different position or target"));
+                                "operation blocked by game validation (" +
+                                (errors.Count > 0 ? string.Join(", ", errors) : "overlap, water, steep terrain, protected entity...") +
+                                "); try a different position or target"));
                         }
                         m_Stage = Stage.Finish;
                         break;
