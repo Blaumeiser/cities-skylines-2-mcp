@@ -489,12 +489,14 @@ server.registerTool(
     description:
       "Search the game's building or road prefabs by name substring. Returns exact prefab names " +
       "needed by cs2_place_building, plus their type and locked state. Example queries: 'school', " +
-      "'FireHouse', 'WindTurbine', 'Highway'.",
+      "'FireHouse', 'WindTurbine', 'Highway'. category 'stamp' lists prebuilt layouts (highway " +
+      "interchanges, roundabouts, cul-de-sacs) with their size and cost; they unlock through the development " +
+      "tree (IntersectionsNode, RoundaboutsNode) and are placed with cs2_place_building.",
     inputSchema: {
       category: z
-        .enum(["building", "road", "net", "tree"])
+        .enum(["building", "road", "net", "tree", "stamp"])
         .optional()
-        .describe("Prefab category (default building); 'net' = all networks incl. train tracks, pipes, power lines, pedestrian paths"),
+        .describe("Prefab category (default building); 'net' = all networks incl. train tracks, pipes, power lines, pedestrian paths; 'stamp' = prebuilt interchanges and roundabouts"),
       query: z.string().optional().describe("Case-insensitive name substring filter"),
       limit: z.number().int().min(1).max(200).optional().describe("Max results (default 50)"),
     },
@@ -523,9 +525,12 @@ server.registerTool(
       "(collisions, terrain, water) and the call fails with an explanation if blocked. Costs city money " +
       "like a normal player action. Verify the result with cs2_screenshot or cs2_list_buildings. " +
       "Free placement away from roads may leave the building without power/water connection (e.g. wind " +
-      "turbines produce nothing): prefer cs2_place_roadside and confirm in cs2_city_services / cs2_notifications.",
+      "turbines produce nothing): prefer cs2_place_roadside and confirm in cs2_city_services / cs2_notifications. " +
+      "Also places asset stamps (cs2_find_prefabs category stamp), such as highway interchanges: the stamp " +
+      "builds its own road pieces, whose open ends you then join to the network with cs2_connect_road " +
+      "(find them with cs2_road_graph).",
     inputSchema: {
-      prefab: z.string().describe("Exact prefab name from cs2_find_prefabs"),
+      prefab: z.string().describe("Exact prefab name from cs2_find_prefabs (building, tree or stamp)"),
       x: z.number().describe("World X coordinate (meters)"),
       z: z.number().describe("World Z coordinate (meters)"),
       rotation: z.number().optional().describe("Rotation around Y axis in degrees (default 0)"),

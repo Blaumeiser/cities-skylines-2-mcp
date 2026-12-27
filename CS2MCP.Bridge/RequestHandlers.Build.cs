@@ -27,6 +27,24 @@ namespace CS2MCP
         private bool m_NetPrefabQueryCreated;
         private EntityQuery m_TreePrefabQuery;
         private bool m_TreePrefabQueryCreated;
+        private EntityQuery m_StampPrefabQuery;
+        private bool m_StampPrefabQueryCreated;
+
+        /// <summary>Asset stamps: prebuilt layouts such as highway interchanges and roundabouts (AssetStampPrefab).</summary>
+        private EntityQuery StampPrefabQuery
+        {
+            get
+            {
+                if (!m_StampPrefabQueryCreated)
+                {
+                    m_StampPrefabQuery = EntityManager.CreateEntityQuery(
+                        ComponentType.ReadOnly<PrefabData>(),
+                        ComponentType.ReadOnly<AssetStampData>());
+                    m_StampPrefabQueryCreated = true;
+                }
+                return m_StampPrefabQuery;
+            }
+        }
 
         private EntityQuery NetPrefabQuery
         {
@@ -224,8 +242,11 @@ namespace CS2MCP
                 case "tree":
                     query = TreePrefabQuery;
                     break;
+                case "stamp":
+                    query = StampPrefabQuery;
+                    break;
                 default:
-                    return BridgeResponse.Error(400, "category must be 'building', 'road', 'net' (all networks incl. pipes/power/tracks/paths) or 'tree'");
+                    return BridgeResponse.Error(400, "category must be 'building', 'road', 'net' (all networks incl. pipes/power/tracks/paths), 'tree' or 'stamp' (interchanges, roundabouts and other prebuilt layouts)");
             }
 
             request.Query.TryGetValue("query", out string search);
@@ -251,12 +272,28 @@ namespace CS2MCP
                     total++;
                     if (results.Count < limit)
                     {
-                        results.Add(new
+                        if (prefab is AssetStampPrefab stamp)
                         {
-                            name = prefab.name,
-                            type = prefab.GetType().Name,
-                            locked = IsLocked(entity),
-                        });
+                            AssetStampData stampData = EntityManager.GetComponentData<AssetStampData>(entity);
+                            results.Add(new
+                            {
+                                name = prefab.name,
+                                type = prefab.GetType().Name,
+                                locked = IsLocked(entity),
+                                sizeMeters = new { width = stampData.m_Size.x * 8, depth = stampData.m_Size.y * 8 },
+                                constructionCost = stamp.m_ConstructionCost,
+                                upkeep = stampData.m_UpKeepCost,
+                            });
+                        }
+                        else
+                        {
+                            results.Add(new
+                            {
+                                name = prefab.name,
+                                type = prefab.GetType().Name,
+                                locked = IsLocked(entity),
+                            });
+                        }
                     }
                 }
             }
@@ -290,9 +327,10 @@ namespace CS2MCP
             request.TryGetFloat("rotation", out float rotationDegrees);
 
             if (!TryFindPrefabByName(BuildingPrefabQuery, prefabName, out Entity prefabEntity, out PrefabBase prefab)
-                && !TryFindPrefabByName(TreePrefabQuery, prefabName, out prefabEntity, out prefab))
+                && !TryFindPrefabByName(TreePrefabQuery, prefabName, out prefabEntity, out prefab)
+                && !TryFindPrefabByName(StampPrefabQuery, prefabName, out prefabEntity, out prefab))
             {
-                return BridgeResponse.Error(404, $"unknown building/tree prefab '{prefabName}'; search via /prefabs?category=building|tree&query=...");
+                return BridgeResponse.Error(404, $"unknown building/tree/stamp prefab '{prefabName}'; search via /prefabs?category=building|tree|stamp&query=...");
             }
             if (IsLocked(prefabEntity) && !IsForced(request))
             {
