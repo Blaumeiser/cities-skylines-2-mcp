@@ -1714,7 +1714,9 @@ server.registerTool(
     description:
       "Footprint (lot in 8 m cells and meters), size, placement flags (e.g. Shoreline, RoadSide), placement " +
       "offset and cost of a building prefab, or the width and layers of a network prefab. Use before placing " +
-      "large buildings such as harbors, stations and cargo terminals.",
+      "large buildings such as harbors, stations and cargo terminals. Also lists the unlock requirements (dev-tree " +
+      "node, milestone, or 'build N of another building first') with their lock state: use it when a prefab stays " +
+      "locked after buying its dev-tree node.",
     inputSchema: {
       name: z.string().describe("Exact prefab name (cs2_find_prefabs)"),
     },

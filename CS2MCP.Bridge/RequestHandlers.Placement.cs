@@ -98,17 +98,59 @@ namespace CS2MCP
                     segmentLength,
                 };
             }
+            // What the game still waits for before it unlocks this prefab: each UnlockRequirement
+            // entry names another prefab (a dev-tree node, a milestone, another building, or a
+            // requirement prefab such as "build N of X"), with its lock state and progress.
+            var requirements = new List<object>();
+            if (EntityManager.HasBuffer<UnlockRequirement>(prefabEntity))
+            {
+                PrefabSystem reqPrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
+                DynamicBuffer<UnlockRequirement> reqs = EntityManager.GetBuffer<UnlockRequirement>(prefabEntity, true);
+                for (int i = 0; i < reqs.Length; i++)
+                {
+                    Entity target = reqs[i].m_Prefab;
+                    if (target == Entity.Null || target == prefabEntity)
+                    {
+                        continue;
+                    }
+                    int? minimumCount = null;
+                    int? progress = null;
+                    if (EntityManager.HasComponent<ObjectBuiltRequirementData>(target))
+                    {
+                        minimumCount = EntityManager.GetComponentData<ObjectBuiltRequirementData>(target).m_MinimumCount;
+                    }
+                    if (EntityManager.HasComponent<UnlockRequirementData>(target))
+                    {
+                        progress = EntityManager.GetComponentData<UnlockRequirementData>(target).m_Progress;
+                    }
+                    requirements.Add(new
+                    {
+                        prefab = PrefabNameOf(reqPrefabSystem, target),
+                        flags = reqs[i].m_Flags.ToString(),
+                        locked = IsLocked(target),
+                        milestone = EntityManager.HasComponent<MilestoneData>(target)
+                            ? (int?)EntityManager.GetComponentData<MilestoneData>(target).m_Index
+                            : null,
+                        devTreeNode = EntityManager.HasComponent<DevTreeNodeData>(target),
+                        minimumCount,
+                        progress,
+                    });
+                }
+            }
             return BridgeResponse.Json(new
             {
                 name = prefab.name,
                 type = prefab.GetType().Name,
                 locked = IsLocked(prefabEntity),
+                requirements,
                 building,
                 geometry,
                 placement,
                 network,
                 note = "lot = the building's footprint in 8 m cells (x = width along its front, depth = z); " +
-                       "placement flags tell where it can go (Shoreline = on the water's edge, use cs2_place_shoreline).",
+                       "placement flags tell where it can go (Shoreline = on the water's edge, use cs2_place_shoreline). " +
+                       "requirements = what must be unlocked first (RequireAll: every entry; RequireAny: one of them); " +
+                       "minimumCount/progress = build that many of a building first.",
             });
         }
 
