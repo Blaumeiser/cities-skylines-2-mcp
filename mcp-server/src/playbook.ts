@@ -17,6 +17,7 @@ export const SERVER_INSTRUCTIONS = [
   "- Read cs2_demand factors and cs2_zoning (empty vs occupied cells) before zoning: build what is actually short.",
   "- Keep industry >=800 m from homes and downwind; keep electricity and water budgets at 100% and ~20% spare capacity.",
   "- Many buildings (incinerator, hospital, telecom, large roads, trains) unlock through the development tree (cs2_devtree), not milestones alone.",
+  "- Review building upgrades regularly (after milestones and devtree purchases, and when a service runs short): scan all service buildings with cs2_building_upgrades and install the cheap capacity (extra pumps, school wings, clinic extensions, depot garages, recycling units) before placing new buildings. See cs2_playbook topic 'services'.",
   "- Large map dumps (cs2_gridmap, cs2_terrain, cs2_list_buildings) exceed the reply size: save to a file and parse with a script.",
   "Game mechanics (from the game's simulation code; details in cs2_playbook topic 'mechanics'):",
   "- Every tax is measured against 10%: above it demand and happiness fall, below it they rise.",
@@ -110,6 +111,7 @@ INTERCHANGE STAMPS
   services: `SERVICES AND GARBAGE
 - Garbage: Landfill01 (~70k, 136x120 m lot) has no capacity upgrade and a ~9k city fills one in about 2 in-game days. Build several early; the incineration plant (~1M) and recycling come from the development tree.
 - Building upgrades (garage, clinic wing, settling tank, hazardous waste point...): cs2_building_upgrades lists them with cost, cs2_install_upgrade installs one.
+- REVIEW UPGRADES REGULARLY (the user asked for it): after every milestone or development-tree purchase, and whenever a service runs short, scan every service building for upgrades that are unlocked and not installed (a script over cs2_list_buildings + cs2_building_upgrades; in Bergfelden 36 of 188 buildings had some). An upgrade adds capacity for a fraction of a new building and needs no new lot: Extra Pump (20k) on each groundwater pump, school Extension Wing (~23k), clinic extension (~25k), fire/police Garage Extension (10-18k), depot garages (more trams/buses per depot), metro yard Extra Rails (more trains), Waste Recycling Unit on landfills (slows filling), Chemical Purification on sewage outlets (12k, cleaner river). A full depot shows as a line stuck at a few vehicles while the depot's TransportDepot.AvailableVehicles is 0 (cs2_building_detail): add the garage or a second depot. Upgrades that sit beside the lot (playgrounds, extra garages, yard rails) need a side: cs2_install_upgrade side=auto tries all four.
 - A full landfill can be emptied (cs2_building_action action=empty) once an incinerator or recycling center can take the garbage; that beats building more landfills.
 - Spare service buildings (e.g. an extra coal plant while power is in surplus) can be switched off with cs2_building_action action=disable to save upkeep; switch them back on before demand rises.
 - cs2_building_detail shows why a service underperforms: storage fill, efficiency factors (budget, staff, power, water), patients/students vs capacity.
