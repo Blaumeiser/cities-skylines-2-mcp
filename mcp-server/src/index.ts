@@ -1671,8 +1671,9 @@ server.registerTool(
       "nothing in range start freely on the terrain. Straight, or curved through cx/cz (needed where tracks must " +
       "leave a junction smoothly). Use for new road links and ramps, and for track spurs to station tracks (find " +
       "those with cs2_road_graph allNets). Validated by the game; costs money like a player build. " +
-      "CAUTION: dry-run first - it also splits highways and railways it crosses at grade. It cannot attach " +
-      "power lines or pipes to a building's own connector (only to nodes that already have segments).",
+      "CAUTION: dry-run first - it also splits highways and railways it crosses at grade. Ends also snap to a " +
+      "building's own connection point (a node without segments), e.g. a power plant's high-voltage connector: prefab " +
+      "'High-voltage Line', end at the 'Powerline Not Connected' notification position with snap ~15.",
     inputSchema: {
       prefab: z.string().describe("Exact network prefab name (cs2_find_prefabs category road or net)"),
       x1: z.number().describe("Start X"),

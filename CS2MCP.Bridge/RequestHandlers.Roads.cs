@@ -130,6 +130,35 @@ namespace CS2MCP
         /// on the terrain. Compatible = the networks' layers can connect (so a
         /// track never joins a road).
         /// </summary>
+        private EntityQuery m_LooseNodeQuery;
+        private bool m_LooseNodeQueryCreated;
+
+        /// <summary>Every network node (filtered to segment-less ones by the caller).</summary>
+        private EntityQuery LooseNodeQuery
+        {
+            get
+            {
+                if (!m_LooseNodeQueryCreated)
+                {
+                    m_LooseNodeQuery = EntityManager.CreateEntityQuery(new EntityQueryDesc
+                    {
+                        All = new[]
+                        {
+                            ComponentType.ReadOnly<Node>(),
+                            ComponentType.ReadOnly<PrefabRef>(),
+                        },
+                        None = new[]
+                        {
+                            ComponentType.ReadOnly<Deleted>(),
+                            ComponentType.ReadOnly<Temp>(),
+                        },
+                    });
+                    m_LooseNodeQueryCreated = true;
+                }
+                return m_LooseNodeQuery;
+            }
+        }
+
         private BridgeRoadToolSystem.BuildEnd ResolveBuildEnd(float2 point, float snap, NetData netData, ref TerrainHeightData heightData)
         {
             Entity bestNode = Entity.Null;
@@ -175,6 +204,38 @@ namespace CS2MCP
                         bestEdge = edge;
                         bestT = t;
                     }
+                }
+            }
+
+            // Nodes without segments: a building's own connection points (the
+            // power plant's high-voltage connector, a pump's pipe end...). The road
+            // tool snaps to them, so a line drawn to one connects the building.
+            using (NativeArray<Entity> nodes = LooseNodeQuery.ToEntityArray(Allocator.Temp))
+            {
+                foreach (Entity node in nodes)
+                {
+                    if (EntityManager.HasBuffer<ConnectedEdge>(node)
+                        && EntityManager.GetBuffer<ConnectedEdge>(node, isReadOnly: true).Length > 0)
+                    {
+                        continue;
+                    }
+                    float nodeDistance = math.distance(EntityManager.GetComponentData<Node>(node).m_Position.xz, point);
+                    if (nodeDistance >= bestNodeDistance)
+                    {
+                        continue;
+                    }
+                    Entity nodePrefab = EntityManager.GetComponentData<PrefabRef>(node).m_Prefab;
+                    if (!EntityManager.HasComponent<NetData>(nodePrefab))
+                    {
+                        continue;
+                    }
+                    NetData other = EntityManager.GetComponentData<NetData>(nodePrefab);
+                    if ((netData.m_ConnectLayers & other.m_RequiredLayers) == 0 && (other.m_ConnectLayers & netData.m_RequiredLayers) == 0)
+                    {
+                        continue;
+                    }
+                    bestNodeDistance = nodeDistance;
+                    bestNode = node;
                 }
             }
 
