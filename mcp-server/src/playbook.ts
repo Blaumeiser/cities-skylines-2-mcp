@@ -7,6 +7,7 @@
 export const SERVER_INSTRUCTIONS = [
   "Cities: Skylines II through the CS2MCP bridge mod. Before building or mayoring, call cs2_playbook (topic 'all' once per session) for the lessons learned: most mistakes are expensive or hard to undo.",
   "Core rules:",
+  "- Traffic is king: plan the road hierarchy (highway, interchanges, arterials, local streets) and RESERVE land for it before zoning; fixing traffic later means demolishing what grew in the way. Read cs2_playbook topic 'planning' before laying out a city or a new district.",
   "- Save before big changes (cs2_save_game) and between in-game days.",
   "- Send build/demolish/zone calls ONE AT A TIME: parallel calls get 'another build operation is in progress', or worse, all succeed (duplicate buildings).",
   "- Dry-run first: cs2_build_grid dryRun, cs2_connect_road dryRun, cs2_place_roadside dryRun. Check cs2_road_graph allNets for railways, highways and power lines before drawing roads.",
@@ -42,8 +43,23 @@ export const PLAYBOOK: Record<string, string> = {
 - Dezone (zone='None') before placing a service building in a built-up area, otherwise houses regrow on the lot within seconds.
 - Do not zone homes next to landfills, coal plants or industry; dezone a square around them if a big zone_area rectangle covered them.`,
 
+  planning: `TRAFFIC PLANNING (do this first: traffic decides how big the city can grow)
+- Lay out the hierarchy before zoning anything: highway -> interchange -> arterial (Large/Medium Road) -> collector -> local Small Roads. Houses and shops only on collectors and local streets, never on the highway feeder.
+- Never let the whole city enter through one road. Bergfelden fed every inbound car into one 4-lane highway spine with three at-grade exits and a roundabout at its end: at 30k residents the motorway backed up 2.5 km at 4-6% flow, and removing traffic lights changed nothing.
+- Targets: 2 highway entrances by ~10k residents, 3+ by ~30k, and every district connected by at least two roads (a district hanging on one bridge or one junction jams as it fills).
+- RESERVE corridors early and keep them unzoned: 60-80 m strips along future arterials (so they can be widened to Large Road later; widening next to grown buildings fails with OverlapExisting) and free land at every future highway junction. Interchange stamps are big: Trumpet 520x480 m, Teardrop 240x640 m, Single-Point 480x800 m, Cloverleaf 880x880 m, Stack 1600x1600 m.
+- Build trunk roads at their final size from the start (Large Road for arterials) instead of upgrading later.
+- No at-grade junctions on highways: use interchanges (development tree: Highways 2 + Intersections 4 points, worth buying as soon as a highway runs through the city).
+- Plan river crossings and bridges with the road plan: in Bergfelden a river 140-200 m from the motorway left no room for any interchange towards the districts across it.
+- Give industry its own highway access (bypass) so trucks stay out of residential streets.
+- Measure before and after every change: cs2_traffic (flow per road, bottlenecks) and cs2_vehicles (queueHeads = where the queue actually starts, destinations = where the cars want to go).
+INTERCHANGE STAMPS
+- cs2_find_prefabs category=stamp lists them (size, cost, upkeep); cs2_place_building places one. The game builds its pieces as ordinary roads; join their open ends to the network with cs2_connect_road (find the ends with cs2_road_graph: nodes used by only one segment).
+- Test-place a stamp once on empty land to learn its layout, then plan. Trumpet ("Intersection 10 Trumpet") at rotation 90, centre C: through-highway along x with westbound lanes at z=C-12 and eastbound at z=C-36, open ends at x=C+-208; the branch leaves towards -z with its ends 244 m from the centre. Rotating by 180 puts the branch on the other side. Some rotations fail with TightCurve on the same spot: try another rotation.
+- Placing an interchange onto an existing highway means demolishing that highway section first (else OverlapExisting), then reconnecting both ends: save before.`,
+
   roads: `ROADS AND TRAFFIC
-- Plan two or more entrances from the highway early: a single entrance into a small roundabout jams at ~10k population. A Medium Road can join an existing highway node even while highway prefabs are locked.
+- See topic 'planning' first. Plan two or more entrances from the highway early: a single entrance into a small roundabout jams at ~10k population. A Medium Road can join an existing highway node even while highway prefabs are locked.
 - Junctions on trunk roads get traffic lights that kill throughput: cs2_set_junction_control mode=nolights. cs2_replace_road (e.g. Small -> Medium) RE-ADDS lights at its junctions: remove them again afterwards.
 - One-way side streets leading away from an arterial (Medium Road Oneway, drawn start->end away from it) turn a blocked crossing into an exit.
 - cs2_build_road and cs2_connect_road cross highways and RAILWAYS at grade, creating junctions/level crossings; a level-crossing stub then cannot be demolished through the mod. Check cs2_road_graph allNets=true (query=Track / Highway) along the path first, and dry-run connect_road to see where it splits.
@@ -91,7 +107,7 @@ export const PLAYBOOK: Record<string, string> = {
 - Milestones give development points; nodes in cs2_devtree unlock key buildings (incinerator, hospital, telecom, large roads, trains, gas/solar power, water treatment, roundabouts, park maintenance).
 - cs2_devtree shows cost, purchasable state, blockedBecause and what each node unlocks; cs2_devtree_purchase buys one (irreversible). Ask the user before spending points unless they delegated it.
 - If find_prefabs says a building is locked long after the milestone it needs, check the development tree.
-- Good early nodes: roundabouts (1), park maintenance (1), water treatment (2), trains (1), gas power (2).`,
+- Good early nodes: roundabouts (1), park maintenance (1), water treatment (2), trains (1), gas power (2). As soon as a highway runs through the city: Highways (2) and Intersections (4) for real interchanges.`,
 
   mechanics: `GAME MECHANICS (read from the decompiled simulation systems)
 Demand
