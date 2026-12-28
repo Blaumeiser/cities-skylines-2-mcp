@@ -628,13 +628,17 @@ namespace CS2MCP
             bool isFlora = EntityManager.HasComponent<Game.Objects.Tree>(entity)
                 || EntityManager.HasComponent<Game.Objects.Plant>(entity);
             bool isDistrict = EntityManager.HasComponent<Game.Areas.District>(entity);
-            if (!isBuilding && !isNetEdge && !isFlora && !isDistrict && EntityManager.HasComponent<Game.Net.Node>(entity))
+            // Installed service upgrades (extensions, wings, platforms) are their own entities
+            // with ServiceUpgrade or Extension but no Building component; the bulldoze pipeline removes them.
+            bool isUpgrade = EntityManager.HasComponent<Game.Buildings.ServiceUpgrade>(entity)
+                || EntityManager.HasComponent<Game.Buildings.Extension>(entity);
+            if (!isBuilding && !isNetEdge && !isFlora && !isDistrict && !isUpgrade && EntityManager.HasComponent<Game.Net.Node>(entity))
             {
                 return NodeDemolishHint(entity);
             }
-            if (!isBuilding && !isNetEdge && !isFlora && !isDistrict)
+            if (!isBuilding && !isNetEdge && !isFlora && !isDistrict && !isUpgrade)
             {
-                return BridgeResponse.Error(400, "entity is not a building, road segment, tree/plant or district; refusing to delete");
+                return BridgeResponse.Error(400, "entity is not a building, service upgrade, road segment, tree/plant or district; refusing to delete");
             }
             if (EntityManager.HasComponent<Game.Common.Deleted>(entity))
             {
