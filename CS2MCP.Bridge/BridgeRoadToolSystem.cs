@@ -388,6 +388,13 @@ namespace CS2MCP
                     });
                 }
             }
+            if (segments.Count == 0)
+            {
+                // The pipeline ran but the game created no segment along the course: it rejected
+                // the shape (e.g. InvalidShape at an existing node) without reporting an error.
+                return BridgeResponse.Error(422, "the game built no segment along this course (rejected shape or overlap, e.g. a sharp angle at an existing node); nothing was changed. Try cs2_build_road for the exact validation error.");
+            }
+
             return BridgeResponse.Json(new
             {
                 built = true,
