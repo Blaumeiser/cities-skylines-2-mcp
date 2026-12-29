@@ -215,6 +215,30 @@ namespace CS2MCP
                     return BuyMapTiles(request);
                 case "/city/traffic":
                     return CityTraffic(request);
+                case "/city/companies":
+                    return GetCompanies(request);
+                case "/city/trade":
+                    return GetTrade(request);
+                case "/road/usage":
+                    return GetRoadUsage(request);
+                case "/city/journal":
+                    return GetJournal(request);
+                case "/sim/time":
+                    return AdvanceTime(request);
+                case "/city/weather":
+                    return GetWeather(request);
+                case "/city/weather/set":
+                    return SetWeather(request);
+                case "/water/sources":
+                    return GetWaterSources(request);
+                case "/build/water-source":
+                    return BuildWaterSource(request, "add");
+                case "/build/water-source/edit":
+                    return BuildWaterSource(request, "edit");
+                case "/build/water-source/remove":
+                    return BuildWaterSource(request, "remove");
+                case "/build/surface":
+                    return BuildSurface(request);
                 case "/city/vehicles":
                     return VehicleCensus(request);
                 case "/city/road-graph":

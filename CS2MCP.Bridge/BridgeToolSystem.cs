@@ -467,7 +467,7 @@ namespace CS2MCP
                         created = true,
                         prefab = m_PendingPrefab != null ? m_PendingPrefab.name : null,
                         nodes = m_PendingAreaNodes != null ? m_PendingAreaNodes.Length : 0,
-                        note = "area committed this frame; list districts via /districts",
+                        note = "area committed this frame; check districts via /districts, surfaces with /screenshot",
                     });
                 default:
                     if (m_PendingOriginal != Entity.Null)

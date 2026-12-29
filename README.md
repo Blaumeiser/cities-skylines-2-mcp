@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.CHS.md)
 
-**Let an AI play Cities: Skylines II like a real mayor.** CS2MCP connects Claude (or any MCP client) to a running game with **101 tools** covering almost everything the game's own panels and tools can do, and everything goes through the game's native pipelines, so the game validates and charges for every action exactly as it does for a player.
+**Let an AI play Cities: Skylines II like a real mayor.** CS2MCP connects Claude (or any MCP client) to a running game with **110 tools** covering almost everything the game's own panels and tools can do, and everything goes through the game's native pipelines, so the game validates and charges for every action exactly as it does for a player.
 
 **What it can do**
 
@@ -111,7 +111,7 @@ Start the game, load a save, then ask Claude: "How are my city's finances?", "Zo
 
 The server sends short instructions to every client at connect time, and the `cs2_playbook` tool returns the full guide by topic (workflow, planning, transport, design, demand, roads, utilities, pollution, services, money, mechanics, devtree, tools). The `planning` and `transport` topics come first for a reason: traffic decides how big a city can grow, so sessions reserve highway, interchange and rail corridors before zoning and plan buses, trams, trains and metro together with the roads. The `design` topic keeps the map interesting: content packs and themes, curved roads, rotated buildings and terraforming. It collects what went wrong in real play sessions: industry placed upwind of homes, a single highway entrance jamming at ~10k residents, roads crossing railways at grade, traffic lights coming back after widening a road, and more. The `mechanics` topic explains how the game actually computes demand, crime, land value, rent, building leveling, service coverage, efficiency, pollution and XP, read from the decompiled simulation systems, so sessions plan with the real rules instead of guesses. Edit [mcp-server/src/playbook.ts](mcp-server/src/playbook.ts) to add your own.
 
-## Tool Reference (101 tools)
+## Tool Reference (110 tools)
 
 **State & view**
 
@@ -240,6 +240,15 @@ Regression checks: `cd mcp-server && npm test`; from the repository root,
 | Tool | Description |
 |---|---|
 | `cs2_terraform` | Level, raise, lower or soften terrain along a stroke with the game's terrain brush (size, strength, target height, duration) |
+| `cs2_companies` | Every company with the company panel numbers (income, profit, worth, costs, customers), workers vs. workplaces, inputs/output and a loss summary per product |
+| `cs2_trade` | Top imports and exports per resource, and the freight moving through each outside connection (road, rail, harbor, airport) |
+| `cs2_road_usage` | Who drives over a road segment: vehicles on it now or with it ahead, by direction, kind, origin and destination (districts, buildings, map cells) |
+| `cs2_journal` | The event journal with each event's data and its effect on city values |
+| `cs2_advance_time` | Jump the clock forward (e.g. skip the night to measure the rush hour) |
+| `cs2_weather` | Read or override temperature, precipitation, cloudiness, fog and aurora |
+| `cs2_water_sources` | List, add, change or remove water sources (spring, lake level, river, sea) like the editor water tool |
+| `cs2_paint_surface` | Paint surface areas (paving, grass, gravel...) over a polygon |
+| `cs2_plant_trees` | Plant a mix of trees over a circle or polygon (noise buffers, forests, park edges) |
 
 **Time & meta**
 

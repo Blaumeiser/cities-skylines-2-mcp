@@ -266,4 +266,242 @@ export function registerFeatureTools(
     },
     async (args) => call("/build/terraform", args, 60_000),
   );
+  // ------------------------------------------------------------------ insight and environment
+
+  server.registerTool(
+    "cs2_companies",
+    {
+      title: "Companies: profit, workers, inputs and outputs",
+      description:
+        "Every company with the numbers of the game's company panel: income, profit, worth, wages, rent, " +
+        "utilities, tax, resource purchases, customers, plus workers vs. workplaces, building efficiency, " +
+        "inputs and output, and a summary per kind and output resource (how many lose money). Default order: " +
+        "biggest losses first. Use it to find struggling industry (missing inputs, too few workers, poor " +
+        "services) before it moves out, and to see which products the city makes.",
+      inputSchema: {
+        kind: z.enum(["commercial", "industrial", "office", "extractor", "storage"]).optional(),
+        resource: z.string().optional().describe("Only companies using or making this resource, e.g. Food, Grain, Software"),
+        losing: z.boolean().optional().describe("Only companies with negative profit"),
+        x: z.number().optional(),
+        z: z.number().optional(),
+        radius: z.number().optional().describe("With x/z: search radius in metres (default 500)"),
+        sort: z.enum(["profit", "-profit", "workers", "worth"]).optional(),
+        limit: z.number().int().min(1).max(300).optional().describe("Companies to return (default 30)"),
+      },
+    },
+    async (args) => call("/city/companies", args, 30_000),
+  );
+
+  server.registerTool(
+    "cs2_trade",
+    {
+      title: "Imports, exports and outside connection traffic",
+      description:
+        "Top imported and exported resources (the formula of the game's outside connections info view) and, " +
+        "per outside connection (road, rail, harbor, airport), the delivery and cargo vehicles now heading out " +
+        "to it or coming in from it, with resources and amounts. Use it to see what the city lacks (build that " +
+        "industry), what it sells, and which border crossing carries the freight.",
+      inputSchema: {},
+    },
+    async () => call("/city/trade", {}, 30_000),
+  );
+
+  server.registerTool(
+    "cs2_road_usage",
+    {
+      title: "Who uses this road (origins and destinations)",
+      description:
+        "For one road segment: the vehicles on it now and those with it on their remaining route, grouped by " +
+        "direction, vehicle kind, origin and destination (district, kind, top buildings and map cells). Origin " +
+        "is the vehicle's owner: home for personal cars, company or service building for trucks, outside " +
+        "connection for visitors and imports. Use it on a jammed segment (from cs2_traffic or cs2_road_graph) " +
+        "to see where the traffic wants to go before deciding on a bypass, new link or transit line.",
+      inputSchema: {
+        road: entityRef.describe("Road segment as 'index:version' (from cs2_road_graph, cs2_list_roads or cs2_traffic)"),
+        limit: z.number().int().min(1).max(50).optional().describe("Entries per top list (default 10)"),
+        cell: z.number().min(50).optional().describe("Map cell size in metres for grouping places (default 250)"),
+      },
+    },
+    async (args) => call("/road/usage", args, 30_000),
+  );
+
+  server.registerTool(
+    "cs2_journal",
+    {
+      title: "Event journal",
+      description:
+        "The game's event journal, newest first: city events with their data and their effect on city values " +
+        "(value at the event's start vs. now).",
+      inputSchema: { limit: z.number().int().min(1).max(200).optional().describe("Entries (default 20)") },
+    },
+    async (args) => call("/city/journal", args),
+  );
+
+  server.registerTool(
+    "cs2_advance_time",
+    {
+      title: "Move the clock forward",
+      description:
+        "Jumps the in-game clock forward (the game's own debug time advance), e.g. to skip the night and " +
+        "measure the morning rush hour. Only the clock moves: no simulation runs during the jump (no income, " +
+        "growth or construction), and citizens take about an in-game hour to follow the new time.",
+      inputSchema: { minutes: z.number().int().min(1).max(10080).describe("Minutes to advance (max a week)") },
+    },
+    async ({ minutes }) => call("/sim/time", { advanceMinutes: minutes }),
+  );
+
+  server.registerTool(
+    "cs2_weather",
+    {
+      title: "Read or override the weather",
+      description:
+        "Without arguments: current temperature, precipitation, cloudiness, fog, aurora and whether each is " +
+        "overridden. With values: overrides them (0..1, temperature in C) until clear=true. Snow needs " +
+        "temperature below freezing and precipitation > 0; snow and rain change traffic and need road maintenance.",
+      inputSchema: {
+        precipitation: z.number().min(0).max(1).optional(),
+        cloudiness: z.number().min(0).max(1).optional(),
+        fog: z.number().min(0).max(1).optional(),
+        aurora: z.number().min(0).max(1).optional(),
+        temperature: z.number().min(-50).max(60).optional(),
+        clear: z.boolean().optional().describe("Remove all weather overrides"),
+      },
+    },
+    async (args) => {
+      const setting = Object.values(args).some((v) => v !== undefined);
+      return setting ? call("/city/weather/set", args) : call("/city/weather");
+    },
+  );
+
+  server.registerTool(
+    "cs2_water_sources",
+    {
+      title: "List, add, change or remove water sources",
+      description:
+        "Water sources like the editor's water tool. action list (default) shows them; add creates one at x/z; " +
+        "edit changes one; remove deletes one. kind: rate = a spring adding `height` water per tick (keeps " +
+        "filling, give it an outflow); level = keeps the water at an absolute surface height (lake, pond); " +
+        "river and sea = border sources. Height for level/river/sea is absolute metres (default terrain + 5). " +
+        "Save first and watch with cs2_screenshot: water floods lower ground and homes.",
+      inputSchema: {
+        action: z.enum(["list", "add", "edit", "remove"]).optional(),
+        source: entityRef.optional().describe("For edit/remove: the source 'index:version' from action list"),
+        x: z.number().optional(),
+        z: z.number().optional(),
+        kind: z.enum(["rate", "level", "river", "sea"]).optional(),
+        radius: z.number().min(1).max(20000).optional().describe("Source radius in metres (default 30)"),
+        height: z.number().optional(),
+        polluted: z.number().min(0).max(1).optional(),
+        searchRadius: z.number().optional().describe("For list with x/z: radius (default 1000)"),
+      },
+    },
+    async ({ action, source, searchRadius, ...rest }) => {
+      switch (action ?? "list") {
+        case "add":
+          return call("/build/water-source", rest);
+        case "edit":
+          return call("/build/water-source/edit", { source, ...rest });
+        case "remove":
+          return call("/build/water-source/remove", { source });
+        default:
+          return call("/water/sources", { x: rest.x, z: rest.z, radius: searchRadius });
+      }
+    },
+  );
+
+  server.registerTool(
+    "cs2_paint_surface",
+    {
+      title: "Paint a surface area",
+      description:
+        "Paints a surface area (paving, concrete, grass, gravel, sand...) over a polygon through the game's " +
+        "area tool, for plazas around landmarks, parking yards and park lawns. Call without prefab (or with a " +
+        "wrong one) to get the list of surface prefabs.",
+      inputSchema: {
+        prefab: z.string().optional(),
+        nodes: z.array(z.tuple([z.number(), z.number()])).min(3).max(32).optional()
+          .describe("Polygon corners [[x,z], ...], counter-clockwise"),
+      },
+    },
+    async ({ prefab, nodes }) =>
+      call("/build/surface", { prefab: prefab ?? "", nodes: nodes ? nodes.map(([x, z]) => `${x},${z}`).join(";") : undefined }),
+  );
+
+  server.registerTool(
+    "cs2_plant_trees",
+    {
+      title: "Plant trees with a brush",
+      description:
+        "Plants trees over a circle or polygon on a jittered grid, one placement at a time (spots the game " +
+        "rejects, e.g. on roads or buildings, are skipped). Use it for noise and pollution buffers between " +
+        "industry and homes, forest around landmarks (attractiveness grows with forest nearby) and park edges. " +
+        "Give several prefabs to mix species. Costs a little money per tree.",
+      inputSchema: {
+        prefabs: z.array(z.string()).min(1).describe("Tree prefab names (cs2_find_prefabs query 'Tree'), mixed at random"),
+        x: z.number().optional().describe("Circle centre X"),
+        z: z.number().optional().describe("Circle centre Z"),
+        radius: z.number().min(5).max(500).optional().describe("Circle radius in metres"),
+        polygon: z.array(z.tuple([z.number(), z.number()])).min(3).optional().describe("Instead of a circle: [[x,z], ...]"),
+        spacing: z.number().min(3).max(100).optional().describe("Grid spacing in metres (default 10)"),
+        maxTrees: z.number().int().min(1).max(600).optional().describe("Upper limit (default 200)"),
+      },
+    },
+    async ({ prefabs, x, z: cz, radius, polygon, spacing, maxTrees }) => {
+      const step = spacing ?? 10;
+      const max = maxTrees ?? 200;
+      let poly: [number, number][];
+      if (polygon) poly = polygon;
+      else if (x !== undefined && cz !== undefined && radius !== undefined) {
+        poly = Array.from({ length: 24 }, (_, i) => {
+          const a = (i / 24) * Math.PI * 2;
+          return [x + Math.cos(a) * radius, cz + Math.sin(a) * radius] as [number, number];
+        });
+      } else return fail(new Error("give x, z and radius, or polygon"));
+      const inside = (px: number, pz: number) => {
+        let c = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const [xi, zi] = poly[i], [xj, zj] = poly[j];
+          if (zi > pz !== zj > pz && px < ((xj - xi) * (pz - zi)) / (zj - zi) + xi) c = !c;
+        }
+        return c;
+      };
+      const xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]);
+      const points: [number, number][] = [];
+      for (let gx = Math.min(...xs); gx <= Math.max(...xs); gx += step)
+        for (let gz = Math.min(...zs); gz <= Math.max(...zs); gz += step) {
+          const px = gx + (Math.random() - 0.5) * step * 0.7, pz = gz + (Math.random() - 0.5) * step * 0.7;
+          if (inside(px, pz)) points.push([px, pz]);
+        }
+      points.sort(() => Math.random() - 0.5);
+      let planted = 0, rejected = 0;
+      const reasons: Record<string, number> = {};
+      for (const [px, pz] of points.slice(0, max)) {
+        const p = new URLSearchParams({
+          prefab: prefabs[Math.floor(Math.random() * prefabs.length)],
+          x: px.toFixed(1),
+          z: pz.toFixed(1),
+          rotation: String(Math.floor(Math.random() * 360)),
+        });
+        let lastErr: unknown;
+        for (let attempt = 0; attempt < 5; attempt++) {
+          try {
+            await bridgeJson(`/build/place?${qs(p)}`, 15_000);
+            planted++;
+            lastErr = undefined;
+            break;
+          } catch (err) {
+            lastErr = err;
+            if (!String((err as Error).message).includes("in progress")) break;
+            await new Promise((r) => setTimeout(r, 150));
+          }
+        }
+        if (lastErr) {
+          rejected++;
+          const key = String((lastErr as Error).message).slice(0, 80);
+          reasons[key] = (reasons[key] ?? 0) + 1;
+        }
+      }
+      return ok({ candidateSpots: points.length, tried: Math.min(points.length, max), planted, rejected, rejectReasons: reasons });
+    },
+  );
 }
