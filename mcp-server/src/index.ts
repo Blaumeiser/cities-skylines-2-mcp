@@ -1354,7 +1354,7 @@ server.registerTool(
       "trees. Also returns totals and the richest clusters with their center and bounding box, to pick where to place " +
       "specialized industry (check tile ownership with cs2_list_map_tiles).",
     inputSchema: {
-      resource: z.enum(["fertility", "ore", "oil", "fish", "forest"]).describe("Which natural resource"),
+      resource: z.enum(["fertility", "ore", "oil", "fish", "forest", "groundwater"]).describe("Which natural resource; groundwater = ground-water capacity (a geothermal plant or ground-water pump needs > 500 at its centre)"),
       resolution: z.number().int().min(8).max(256).optional().describe("Output grid size per side (default 64)"),
       threshold: z.number().min(0.01).max(1).optional().describe("Cluster cut-off as a fraction of the richest cell (default 0.25)"),
       clusters: z.number().int().min(0).max(50).optional().describe("How many clusters to return (default 10)"),

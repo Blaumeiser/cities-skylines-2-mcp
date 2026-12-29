@@ -262,13 +262,13 @@ namespace CS2MCP
             }
             if (!request.Query.TryGetValue("resource", out string resourceName) || string.IsNullOrEmpty(resourceName))
             {
-                return BridgeResponse.Error(400, "provide ?resource=fertility|ore|oil|fish|forest");
+                return BridgeResponse.Error(400, "provide ?resource=fertility|ore|oil|fish|forest|groundwater");
             }
             string resourceKey = resourceName.ToLowerInvariant();
             if (resourceKey != "fertility" && resourceKey != "ore" && resourceKey != "oil"
-                && resourceKey != "fish" && resourceKey != "forest")
+                && resourceKey != "fish" && resourceKey != "forest" && resourceKey != "groundwater")
             {
-                return BridgeResponse.Error(400, $"unknown resource '{resourceName}'; use fertility|ore|oil|fish|forest");
+                return BridgeResponse.Error(400, $"unknown resource '{resourceName}'; use fertility|ore|oil|fish|forest|groundwater");
             }
 
             int resolution = request.TryGetInt("resolution", out int rawResolution)
@@ -302,6 +302,58 @@ namespace CS2MCP
                 {
                     trees = treeCount,
                     wood = Math.Round(totalWood, 1),
+                };
+            }
+            else if (resourceKey == "groundwater")
+            {
+                // GroundWaterSystem cell map (256x256 over the whole map). Placement rule from
+                // Game.Buildings.ValidationHelpers.ValidateBuilding: a ground-water pump or a
+                // ground-water powered building (geothermal plant) fails with NoGroundWater when
+                // GroundWaterSystem.GetGroundWater(its centre).m_Max <= 500.
+                GroundWaterSystem groundWater = World.GetOrCreateSystemManaged<GroundWaterSystem>();
+                NativeArray<GroundWater> map = groundWater.GetMap(readOnly: true, out JobHandle deps);
+                deps.Complete();
+                int sourceSize = (int)math.round(math.sqrt(map.Length));
+                var counts = new int[resolution * resolution];
+                double totalAmount = 0;
+                double totalMax = 0;
+                double totalPolluted = 0;
+                int placeableCells = 0;
+                for (int row = 0; row < sourceSize; row++)
+                {
+                    int outRow = math.min(row * resolution / sourceSize, resolution - 1);
+                    for (int col = 0; col < sourceSize; col++)
+                    {
+                        int outCol = math.min(col * resolution / sourceSize, resolution - 1);
+                        GroundWater cell = map[row * sourceSize + col];
+                        totalAmount += cell.m_Amount;
+                        totalMax += cell.m_Max;
+                        totalPolluted += cell.m_Polluted;
+                        if (cell.m_Max > 500)
+                        {
+                            placeableCells++;
+                        }
+                        int outIndex = outRow * resolution + outCol;
+                        sums[outIndex] += cell.m_Max;
+                        counts[outIndex]++;
+                    }
+                }
+                for (int i = 0; i < values.Length; i++)
+                {
+                    values[i] = counts[i] > 0 ? (float)(sums[i] / counts[i]) : 0f;
+                }
+                float nativeCellSize = worldSize / sourceSize;
+                approach = $"GroundWaterSystem cell map ({sourceSize}x{sourceSize} cells of {nativeCellSize:0.#} m), " +
+                           "m_Max (capacity) per cell averaged into the output grid; a geothermal plant or ground-water pump " +
+                           "needs m_Max > 500 at its centre (else NoGroundWater)";
+                unit = "average ground-water capacity (m_Max) per native cell; > 500 = placeable";
+                totals = new
+                {
+                    amount = Math.Round(totalAmount),
+                    capacity = Math.Round(totalMax),
+                    polluted = Math.Round(totalPolluted),
+                    nativeCellsPlaceable = placeableCells,
+                    nativeCellSize,
                 };
             }
             else
