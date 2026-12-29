@@ -114,6 +114,11 @@ INTERCHANGE STAMPS
   - Plan them with the district: an arterial with bus lanes, local streets with bike lanes, a pedestrian core around the station, bike paths through the parks.`,
 
   design: `MAKING THE MAP INTERESTING (the user wants variety, not a grid of identical blocks)
+- Landmark influence areas (the user asked to place them wisely; from the game code): a landmark is a park-type service with CoverageData (Range, Capacity, Magnitude), AttractionData and a LeisureProvider; read them with cs2_building_detail prefabData.
+  - Coverage spreads along roads: full up to 0.6 x Range metres of road, fading to zero at 1.2 x Range (Lighthouse 3000, Ferris wheel 6000, Castle/Tower/Gallery 7500, Bell Tower/Gate/Hotel/Garden 10000). Capacity (2000-16000) is shared by everyone in reach, so clustering many landmarks in one quarter splits the same residents; spread them over the population centres, and give remote districts the long-range ones.
+  - Tourist attractiveness = base x efficiency x (1 + 0.01 x (forest + shore + height bonus)) of its spot: shores and forests raise it (Lighthouse on the bank x1.63). Clear only the trees on the lot itself and keep the forest around it.
+  - Leisure trips and tourists go to the nearest landmark with free visitor places: put a bus/tram stop within ~300 m of every landmark (remote hill landmarks need their own line linked to a transfer stop) and keep hotels nearby.
+  - Check the result with cs2_happiness (Entertainment and Leisure factors) and cs2_tourism (attractiveness, free rooms).
 - Placing landmarks (lessons from Bergfelden, day 35):
   - OverlapExisting with nothing on the lot usually means the lot touches a road edge: keep the lot edge >=4 m past the road's half width (a 24 m Medium Road needs the lot centre >= 12 + 4 + depth/2 from its centreline), and corner lots must clear the end node of a side street (node radius ~12 m). A cross street can be moved away instead (demolish, rebuild a few metres off).
   - Very tall landmarks (Ferris wheel) are blocked by nearby High-voltage Line wires even when the lot is clear on the ground; pick a site away from HV lines.
