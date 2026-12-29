@@ -343,7 +343,7 @@ export function registerFeatureTools(
       title: "Move the clock forward",
       description:
         "Jumps the in-game clock forward (the game's own debug time advance), e.g. to skip the night and " +
-        "measure the morning rush hour. Only the clock moves: no simulation runs during the jump (no income, " +
+        "measure the morning rush hour. The new time shows after the next simulation tick. Only the clock moves: no simulation runs during the jump (no income, " +
         "growth or construction), and citizens take about an in-game hour to follow the new time.",
       inputSchema: { minutes: z.number().int().min(1).max(10080).describe("Minutes to advance (max a week)") },
     },
@@ -437,7 +437,7 @@ export function registerFeatureTools(
         "industry and homes, forest around landmarks (attractiveness grows with forest nearby) and park edges. " +
         "Give several prefabs to mix species. Costs a little money per tree.",
       inputSchema: {
-        prefabs: z.array(z.string()).min(1).describe("Tree prefab names (cs2_find_prefabs query 'Tree'), mixed at random"),
+        prefabs: z.array(z.string()).min(1).describe("Tree prefab names, mixed at random (cs2_find_prefabs category 'tree': e.g. OakTree01, BirchTree01, EuropeanSpruce01, NA_LindenTree01, EU_PoplarTree01; bushes too)"),
         x: z.number().optional().describe("Circle centre X"),
         z: z.number().optional().describe("Circle centre Z"),
         radius: z.number().min(5).max(500).optional().describe("Circle radius in metres"),

@@ -594,7 +594,7 @@ namespace CS2MCP
             {
                 before,
                 advancedMinutes = minutes,
-                note = "the clock jumped; citizens switch to the new time's schedule over the next minutes, so wait " +
+                note = "the clock jumped (the new time shows after the next simulation tick, so unpause briefly); citizens switch to the new time's schedule over the next minutes, so wait " +
                        "about an in-game hour before measuring traffic. The jump does not run the simulation (no income or growth).",
             });
         }
