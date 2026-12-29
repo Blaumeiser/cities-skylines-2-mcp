@@ -66,6 +66,24 @@ namespace CS2MCP
                 end.Elevation = math.clamp(e2, -30f, 60f);
                 end.Position.y += end.Elevation;
             }
+            // Waterways (boatways, seaways) float: their free ends and course follow the water
+            // surface, not the riverbed, as the game's net tool places OnWater networks.
+            bool onWater = EntityManager.HasComponent<NetGeometryData>(prefabEntity)
+                && (EntityManager.GetComponentData<NetGeometryData>(prefabEntity).m_Flags & Game.Net.GeometryFlags.OnWater) != 0;
+            WaterSurfaceData<SurfaceWater> waterSurface = default;
+            if (onWater)
+            {
+                waterSurface = World.GetOrCreateSystemManaged<WaterSystem>().GetSurfaceData(out Unity.Jobs.JobHandle waterDeps);
+                waterDeps.Complete();
+                if (start.Entity == Entity.Null)
+                {
+                    start.Position.y = WaterUtils.SampleHeight(ref waterSurface, ref heightData, start.Position);
+                }
+                if (end.Entity == Entity.Null)
+                {
+                    end.Position.y = WaterUtils.SampleHeight(ref waterSurface, ref heightData, end.Position);
+                }
+            }
             if (start.Entity != Entity.Null && start.Entity == end.Entity)
             {
                 return BridgeResponse.Error(400, "both ends snap to the same junction or segment; move an end or lower snap");
@@ -92,9 +110,17 @@ namespace CS2MCP
             // Follow the terrain between the ends, then lift the middle by the
             // interpolated end elevations (as cs2_build_road does for bridges).
             Curve raw = new Curve { m_Bezier = bezier, m_Length = MathUtils.Length(bezier) };
-            bezier = NetUtils.AdjustPosition(raw, start.Entity != Entity.Null, false, end.Entity != Entity.Null, ref heightData).m_Bezier;
-            bezier.b.y += math.lerp(start.Elevation, end.Elevation, 1f / 3f);
-            bezier.c.y += math.lerp(start.Elevation, end.Elevation, 2f / 3f);
+            if (onWater)
+            {
+                bezier.b.y = WaterUtils.SampleHeight(ref waterSurface, ref heightData, bezier.b);
+                bezier.c.y = WaterUtils.SampleHeight(ref waterSurface, ref heightData, bezier.c);
+            }
+            else
+            {
+                bezier = NetUtils.AdjustPosition(raw, start.Entity != Entity.Null, false, end.Entity != Entity.Null, ref heightData).m_Bezier;
+                bezier.b.y += math.lerp(start.Elevation, end.Elevation, 1f / 3f);
+                bezier.c.y += math.lerp(start.Elevation, end.Elevation, 2f / 3f);
+            }
             bezier.a = start.Position;
             bezier.d = end.Position;
 
