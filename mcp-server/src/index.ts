@@ -872,14 +872,27 @@ server.registerTool(
     title: "List warning notifications",
     description:
       "All active in-world warning icons (no electricity, no water, garbage piling up, abandoned buildings, " +
-      "high rent...) with type counts, locations and target entities. The primary way to discover problems.",
+      "high rent...) with type counts, locations and target entities. The primary way to discover problems. " +
+      "The list holds at most 500 icons: filter with type, exclude or x/z/radius to find a rare warning among many.",
     inputSchema: {
       limit: z.number().int().min(1).max(500).optional().describe("Max detailed items (default 100)"),
+      type: z.string().optional().describe("Only icons whose type contains this text, e.g. 'No Road Access' or 'Powerline' (countsByType stays city-wide)"),
+      exclude: z.string().optional().describe("Skip icon types containing this text, e.g. 'Leveling' (hundreds of harmless level-up icons fill the list)"),
+      x: z.number().optional().describe("Only icons within radius of this point (with z)"),
+      z: z.number().optional().describe("Area centre Z (with x)"),
+      radius: z.number().optional().describe("Area radius in meters (default 500)"),
     },
   },
-  async ({ limit }) => {
+  async ({ limit, type, exclude, x, z: zc, radius }) => {
     const params = new URLSearchParams();
     if (limit) params.set("limit", String(limit));
+    if (type) params.set("type", type);
+    if (exclude) params.set("exclude", exclude);
+    if (x !== undefined && zc !== undefined) {
+      params.set("x", String(x));
+      params.set("z", String(zc));
+    }
+    if (radius !== undefined) params.set("radius", String(radius));
     try {
       return jsonResult(await bridgeJson(`/city/notifications?${bridgeQueryString(params)}`));
     } catch (err) {

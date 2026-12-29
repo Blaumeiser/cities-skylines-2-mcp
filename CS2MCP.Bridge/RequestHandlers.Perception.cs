@@ -368,6 +368,11 @@ namespace CS2MCP
 
             int limit = request.TryGetInt("limit", out int rawLimit) ? math.clamp(rawLimit, 1, 500) : 100;
             PrefabSystem prefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
+            request.Query.TryGetValue("type", out string typeFilter);
+            request.Query.TryGetValue("exclude", out string excludeFilter);
+            bool hasArea = request.TryGetFloat("x", out float areaX) & request.TryGetFloat("z", out float areaZ);
+            float areaRadius = request.TryGetFloat("radius", out float rawRadius) ? rawRadius : 500f;
+            int matched = 0;
 
             var counts = new Dictionary<string, int>();
             var items = new List<object>();
@@ -381,7 +386,14 @@ namespace CS2MCP
                     string type = prefab != null ? prefab.name : "<unknown>";
                     total++;
                     counts[type] = counts.TryGetValue(type, out int c) ? c + 1 : 1;
-                    if (items.Count < limit)
+                    bool keep = (string.IsNullOrEmpty(typeFilter) || type.IndexOf(typeFilter, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                        && (string.IsNullOrEmpty(excludeFilter) || type.IndexOf(excludeFilter, System.StringComparison.OrdinalIgnoreCase) < 0)
+                        && (!hasArea || math.distance(icon.m_Location.xz, new float2(areaX, areaZ)) <= areaRadius);
+                    if (keep)
+                    {
+                        matched++;
+                    }
+                    if (keep && items.Count < limit)
                     {
                         object target = null;
                         if (EntityManager.HasComponent<Game.Common.Owner>(iconEntity))
@@ -409,6 +421,7 @@ namespace CS2MCP
             return BridgeResponse.Json(new
             {
                 total,
+                matched,
                 returned = items.Count,
                 countsByType = counts,
                 note = "in-world warning icons (no electricity/water, garbage piling, abandoned...); use target with /entity/inspect",
