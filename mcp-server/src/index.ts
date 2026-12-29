@@ -1153,7 +1153,7 @@ server.registerTool(
   },
 );
 
-const transitType = z.enum(["bus", "tram", "metro", "train"]);
+const transitType = z.enum(["bus", "tram", "metro", "train", "ship", "ferry"]);
 
 /** An entity id (index+version) or a world point; the bridge takes "i:v" or "x,z" items joined by ';'. */
 const entityOrPoint = z.union([
@@ -1184,7 +1184,7 @@ server.registerTool(
       "type and/or spatially (sorted by distance when x/z given). prefabs=true also lists placeable roadside stop " +
       "prefabs for cs2_place_transit_stop.",
     inputSchema: {
-      type: z.enum(["bus", "tram", "metro", "train", "airplane"]).optional().describe("Only stops of this transport type; airplane lists airport gates (passenger or cargo) and the map's air outside connections"),
+      type: z.enum(["bus", "tram", "metro", "train", "ship", "ferry", "airplane"]).optional().describe("Only stops of this transport type; ship = harbor berths and sea connections, ferry = ferry stops; airplane lists airport gates (passenger or cargo) and the map's air outside connections"),
       x: z.number().optional().describe("Center X for spatial filter"),
       z: z.number().optional().describe("Center Z for spatial filter"),
       radius: z.number().optional().describe("Radius in meters for spatial filter (default 500)"),

@@ -28,6 +28,10 @@ namespace CS2MCP
                 ["metro"] = TransportType.Subway,
                 ["subway"] = TransportType.Subway,
                 ["train"] = TransportType.Train,
+                // Waterways: passenger ship lines between harbors and the map's sea connections,
+                // ferry lines between ferry stops (unlocked by building a ferry depot).
+                ["ship"] = TransportType.Ship,
+                ["ferry"] = TransportType.Ferry,
                 // Listing airport gates and the map's air connections. Airplane lines and cargo
                 // routes are created with /transit/routes/create (RequestHandlers.Routes.cs).
                 ["airplane"] = TransportType.Airplane,
@@ -543,7 +547,7 @@ namespace CS2MCP
             }
             if (!request.Query.TryGetValue("type", out string rawType) || string.IsNullOrEmpty(rawType))
             {
-                return BridgeResponse.Error(400, "provide ?type=bus|tram|metro|train");
+                return BridgeResponse.Error(400, "provide ?type=bus|tram|metro|train|ship|ferry");
             }
             if (!TryParseTransitType(rawType, out TransportType type, out string typeName, out error))
             {
@@ -1221,7 +1225,7 @@ namespace CS2MCP
             typeName = null;
             if (!kTransitTypes.TryGetValue(raw.Trim(), out type))
             {
-                error = BridgeResponse.Error(400, $"unknown transit type '{raw}'; use bus, tram, metro (subway), train or airplane (listing; create air routes with cs2_create_route)");
+                error = BridgeResponse.Error(400, $"unknown transit type '{raw}'; use bus, tram, metro (subway), train, ship, ferry or airplane (listing; create air routes with cs2_create_route)");
                 return false;
             }
             typeName = TransitTypeName(type);
