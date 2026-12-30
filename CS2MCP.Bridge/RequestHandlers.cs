@@ -83,6 +83,8 @@ namespace CS2MCP
                     return GetBuildingUpgrades(request);
                 case "/building/upgrades/install":
                     return HandleInstallUpgrade(request);
+                case "/building/waterpowered":
+                    return HandleWaterPowered(request);
                 case "/building/move":
                     return HandleMoveBuilding(request);
                 case "/building/service-districts/set":

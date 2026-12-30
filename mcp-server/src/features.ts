@@ -64,6 +64,25 @@ export function registerFeatureTools(
   );
 
   server.registerTool(
+    "cs2_water_power",
+    {
+      title: "Recalculate a hydro dam plant's capacity",
+      description:
+        "A hydro plant (HydroelectricPowerPlant01) gets its capacity from its dam: the game measures the dam's " +
+        "length and mean height only when the plant is created, so a dam drawn later with cs2_connect_road " +
+        "owner=<plant> (prefab 'Hydroelectric_Power_Plant_01 Dam') leaves length/height 0 and the plant makes " +
+        "nothing. This recalculates them from the plant's dam segments exactly as the game does and stores them " +
+        "(dryRun=true only reports). Production then follows the water flowing over the dam and the level " +
+        "difference, rising as the reservoir fills.",
+      inputSchema: {
+        entity: entityRef,
+        dryRun: z.boolean().optional().describe("Only report the recalculated values"),
+      },
+    },
+    async ({ entity, dryRun }) => call("/building/waterpowered", { entity, dryRun }),
+  );
+
+  server.registerTool(
     "cs2_building_upgrades",
     {
       title: "List building upgrades",
