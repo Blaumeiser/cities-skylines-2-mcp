@@ -1699,10 +1699,11 @@ server.registerTool(
       dryRun: z.boolean().optional().describe("Preview snapped endpoints without building (collision validation runs when applied)"),
       e1: z.number().optional().describe("Elevation of a free (unsnapped) start in meters: >0 bridge/flyover, <0 tunnel"),
       e2: z.number().optional().describe("Elevation of a free (unsnapped) end in meters"),
+      level: z.boolean().optional().describe("Keep the straight line between the ends instead of following the terrain (automatic for max-slope-0 nets such as the hydro dam 'Hydroelectric_Power_Plant_01 Dam': draw it bank to bank between two points of equal ground height)"),
       force: z.boolean().optional().describe("Build even if the prefab is milestone-locked"),
     },
   },
-  async ({ prefab, x1, z1, x2, z2, cx, cz, snap, dryRun, e1, e2, force }) => {
+  async ({ prefab, x1, z1, x2, z2, cx, cz, snap, dryRun, e1, e2, level, force }) => {
     const params = new URLSearchParams({
       prefab,
       x1: String(x1),
@@ -1716,6 +1717,7 @@ server.registerTool(
     if (dryRun) params.set("dryRun", "true");
     if (e1 !== undefined) params.set("e1", String(e1));
     if (e2 !== undefined) params.set("e2", String(e2));
+    if (level) params.set("level", "true");
     if (force) params.set("force", "true");
     try {
       return jsonResult(await bridgeJson(`/build/road/connect?${bridgeQueryString(params)}`, 15_000));

@@ -70,6 +70,11 @@ namespace CS2MCP
             // surface, not the riverbed, as the game's net tool places OnWater networks.
             bool onWater = EntityManager.HasComponent<NetGeometryData>(prefabEntity)
                 && (EntityManager.GetComponentData<NetGeometryData>(prefabEntity).m_Flags & Game.Net.GeometryFlags.OnWater) != 0;
+            // Level networks (a hydro dam has max slope 0) or level=true: keep the straight
+            // line between the ends rather than following the terrain in between.
+            bool level = (request.TryGetBool("level", out bool levelRequested) && levelRequested)
+                || (EntityManager.HasComponent<NetGeometryData>(prefabEntity)
+                    && EntityManager.GetComponentData<NetGeometryData>(prefabEntity).m_MaxSlopeSteepness <= 0.0001f);
             WaterSurfaceData<SurfaceWater> waterSurface = default;
             if (onWater)
             {
@@ -114,6 +119,11 @@ namespace CS2MCP
             {
                 bezier.b.y = WaterUtils.SampleHeight(ref waterSurface, ref heightData, bezier.b);
                 bezier.c.y = WaterUtils.SampleHeight(ref waterSurface, ref heightData, bezier.c);
+            }
+            else if (level)
+            {
+                // Level networks (dams: max slope 0) span straight from end to end
+                // instead of dipping to the terrain; the game raises the middle.
             }
             else
             {
