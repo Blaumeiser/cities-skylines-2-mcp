@@ -135,6 +135,9 @@ namespace CS2MCP
         }
 
         /// <summary>Must be called on the simulation thread. The curve must start at start.Position and end at end.Position.</summary>
+        /// <summary>Building the new net is drawn as a service upgrade of (a hydro dam of its plant), or Entity.Null.</summary>
+        private Entity m_BuildOwner;
+
         public bool TryQueueBuild(Entity prefabEntity, PrefabBase prefab, BuildEnd start, BuildEnd end, Bezier4x3 curve, BridgeRequest request)
         {
             if (m_Stage != Stage.Idle)
@@ -150,6 +153,19 @@ namespace CS2MCP
             m_PendingPrefab = prefab;
             m_PendingInvert = false;
             m_PendingRequest = request;
+            m_BuildOwner = Entity.Null;
+            if (request.Query.TryGetValue("owner", out string ownerRaw) && !string.IsNullOrEmpty(ownerRaw))
+            {
+                string[] parts = ownerRaw.Split(':');
+                if (parts.Length == 2 && int.TryParse(parts[0], out int ownerIndex) && int.TryParse(parts[1], out int ownerVersion))
+                {
+                    var owner = new Entity { Index = ownerIndex, Version = ownerVersion };
+                    if (EntityManager.Exists(owner) && EntityManager.HasComponent<Game.Objects.Transform>(owner))
+                    {
+                        m_BuildOwner = owner;
+                    }
+                }
+            }
             m_Applied = false;
             m_Mode = Mode.Build;
             m_Stage = Stage.CreateDefinitions;
@@ -335,6 +351,37 @@ namespace CS2MCP
             });
             commandBuffer.AddComponent(entity, default(Updated));
             commandBuffer.AddComponent(entity, course);
+            if (m_BuildOwner != Entity.Null && EntityManager.Exists(m_BuildOwner))
+            {
+                // As NetToolSystem does for a service upgrade net (m_ServiceUpgradeOwner):
+                // the course is owned by the building, and the building is re-created
+                // as an upgraded parent so the new net becomes one of its sub-nets.
+                Game.Objects.Transform ownerTransform = EntityManager.GetComponentData<Game.Objects.Transform>(m_BuildOwner);
+                Entity ownerPrefab = EntityManager.GetComponentData<PrefabRef>(m_BuildOwner).m_Prefab;
+                commandBuffer.AddComponent(entity, new OwnerDefinition
+                {
+                    m_Prefab = ownerPrefab,
+                    m_Position = ownerTransform.m_Position,
+                    m_Rotation = ownerTransform.m_Rotation,
+                });
+                Entity ownerUpdate = commandBuffer.CreateEntity();
+                Entity parentOwner = EntityManager.HasComponent<Game.Common.Owner>(m_BuildOwner) ? EntityManager.GetComponentData<Game.Common.Owner>(m_BuildOwner).m_Owner : Entity.Null;
+                commandBuffer.AddComponent(ownerUpdate, new CreationDefinition
+                {
+                    m_Owner = parentOwner,
+                    m_Original = m_BuildOwner,
+                    m_Flags = CreationFlags.Upgrade | CreationFlags.Parent,
+                });
+                commandBuffer.AddComponent(ownerUpdate, new ObjectDefinition
+                {
+                    m_ParentMesh = -1,
+                    m_Position = ownerTransform.m_Position,
+                    m_Rotation = ownerTransform.m_Rotation,
+                    m_LocalPosition = ownerTransform.m_Position,
+                    m_LocalRotation = ownerTransform.m_Rotation,
+                });
+                commandBuffer.AddComponent(ownerUpdate, default(Updated));
+            }
         }
 
         private CoursePos ToCoursePos(BuildEnd end, float courseDelta)

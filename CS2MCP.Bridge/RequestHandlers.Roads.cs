@@ -75,6 +75,11 @@ namespace CS2MCP
             bool level = (request.TryGetBool("level", out bool levelRequested) && levelRequested)
                 || (EntityManager.HasComponent<NetGeometryData>(prefabEntity)
                     && EntityManager.GetComponentData<NetGeometryData>(prefabEntity).m_MaxSlopeSteepness <= 0.0001f);
+            if (level && end.Entity == Entity.Null)
+            {
+                // As NetToolSystem.SetHeight: a level net ends at its start height.
+                end.Position.y = start.Position.y;
+            }
             WaterSurfaceData<SurfaceWater> waterSurface = default;
             if (onWater)
             {
